@@ -6,19 +6,15 @@
   "bin": {
     "repo-canvas": "dist/index.js"
   },
-  "files": [
-    "dist",
-    "LICENSE",
-    "README.md"
-  ],
+  "files": ["dist", "LICENSE", "README.md"],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js",
     "clean": "rm -rf dist",
     "prepublishOnly": "npm run build",
-    "test": "npm run build",
-    "check": "npm run build"
+    "test": "npm run build && node --test test/*.test.mjs",
+    "check": "npm test"
   },
   "license": "MIT",
   "author": "error-Mr",
@@ -26,9 +22,7 @@
     "type": "git",
     "url": "git+https://github.com/error-mr/repo-canvas.git"
   },
-  "bugs": {
-    "url": "https://github.com/error-mr/repo-canvas/issues"
-  },
+  "bugs": { "url": "https://github.com/error-mr/repo-canvas/issues" },
   "homepage": "https://github.com/error-mr/repo-canvas#readme",
   "keywords": ["readme", "github", "cli", "typescript", "documentation", "ai", "markdown"],
   "engines": { "node": ">=18" },
