@@ -1,0 +1,1040 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>repo-canvas</title>
+  <meta name="description" content="Generate human-sounding README files synced with local repositories, GitHub, and free coding agents." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-hover: #263349;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #2563eb;
+      --accent-hover: #3b82f6;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-body: 'Public Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-body);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.55;
+      letter-spacing: 0.01em;
+    }
+
+    h1, h2, h3 {
+      font-family: var(--font-display);
+      text-wrap: balance;
+      margin: 0;
+    }
+
+    /* Top Bar Contract: 3 zones separated by gap-8 */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .brand {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .topnav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      overflow-x: auto;
+    }
+
+    .topnav button {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 500;
+      padding: 4px 0;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      border-bottom: 2px solid transparent;
+      transition: color 150ms var(--ease), border-color 150ms var(--ease);
+    }
+
+    .topnav button:hover,
+    .topnav button.active {
+      color: var(--text);
+    }
+
+    .topnav button.active {
+      border-bottom-color: var(--accent);
+    }
+
+    .top-cta {
+      flex-shrink: 0;
+    }
+
+    /* Buttons & Inputs */
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: 8px 16px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 150ms var(--ease), border-color 150ms var(--ease);
+    }
+
+    .btn:hover { background: var(--surface-hover); border-color: #475569; }
+    .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-sm {
+      min-height: 36px;
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+
+    input[type="text"], textarea, select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 12px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 68px;
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    /* App Shell */
+    .shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 32px;
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .meta-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .meta-line strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      .grid { grid-template-columns: 1fr; }
+      .topnav { display: none; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+    }
+
+    .stack-md { display: flex; flex-direction: column; gap: 16px; }
+    .stack-sm { display: flex; flex-direction: column; gap: 10px; }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 0;
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .muted-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 32px;
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .check-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .segmented {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 150ms var(--ease), color 150ms var(--ease);
+    }
+
+    .segmented button.active {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .code-viewport {
+      margin: 0;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 18px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 580px;
+      max-height: 760px;
+      overflow: auto;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .preview-viewport {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 24px 28px;
+      min-height: 580px;
+      max-height: 760px;
+      overflow: auto;
+      font-size: 15px;
+      line-height: 1.65;
+    }
+
+    .preview-viewport h1, .preview-viewport h2 {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      margin-top: 24px;
+      margin-bottom: 12px;
+    }
+
+    .preview-viewport h1 { margin-top: 0; font-size: 26px; }
+    .preview-viewport h2 { font-size: 19px; }
+    .preview-viewport pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 14px;
+      border-radius: 6px;
+      overflow: auto;
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+    .preview-viewport code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--surface);
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+    .preview-viewport pre code { background: transparent; padding: 0; }
+    .preview-viewport blockquote {
+      margin: 12px 0;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+    }
+    .preview-viewport details {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 14px;
+      margin: 10px 0;
+    }
+    .preview-viewport summary { cursor: pointer; font-weight: 600; }
+    .preview-viewport a { color: #60a5fa; }
+
+    /* Tables & Structured Lists (No nested card sandwiches) */
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .data-table th, .data-table td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .data-table th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    .data-table tr:hover td {
+      background: rgba(15, 23, 42, 0.45);
+    }
+
+    .status-line {
+      font-size: 12px;
+      color: var(--muted);
+      min-height: 18px;
+    }
+
+    .status-ok { color: #4ade80; }
+    .status-warn { color: #fbbf24; }
+
+    .mono { font-family: var(--font-mono); font-size: 12px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    details.plain-fold summary {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      padding: 4px 0;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">repo-canvas</a>
+
+    <nav class="topnav" aria-label="Workspace sections">
+      <button type="button" class="active" data-nav="markdown">Workspace</button>
+      <button type="button" data-nav="github">GitHub Sync</button>
+      <button type="button" data-nav="humanizer">Humanizer</button>
+      <button type="button" data-nav="agents">Free Agents</button>
+    </nav>
+
+    <div class="top-cta">
+      <button id="exportTopBtn" type="button" class="btn btn-primary">Export README</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="meta-strip">
+      <div id="metaSummaryLine" class="meta-line">
+        <span>Scanning local workspace and GitHub repository...</span>
+      </div>
+      <div id="statusMsg" class="status-line"></div>
+    </div>
+
+    <div class="grid">
+      <!-- Left Rail: Simultaneous Scan + Creator's Thoughts + Wizard -->
+      <aside class="panel stack-md">
+        <div class="stack-sm">
+          <div class="section-title">Simultaneous GitHub &amp; Local Sync</div>
+          <div>
+            <label class="field-label" for="githubInput">GitHub owner/repo or URL</label>
+            <input id="githubInput" type="text" placeholder="owner/repo or https://github.com/owner/repo" />
+          </div>
+          <div class="actions-row">
+            <button id="syncMergeBtn" type="button" class="btn btn-sm btn-primary">Sync Local + GitHub</button>
+            <button id="syncRemoteBtn" type="button" class="btn btn-sm">Scan GitHub Only</button>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="stack-sm">
+          <div class="section-title">Project Copy</div>
+          <div>
+            <label class="field-label" for="title">Project title</label>
+            <input id="title" type="text" />
+          </div>
+          <div>
+            <label class="field-label" for="tagline">One-line tagline</label>
+            <input id="tagline" type="text" />
+          </div>
+          <div>
+            <label class="field-label" for="description">Description</label>
+            <textarea id="description"></textarea>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="stack-sm">
+          <div class="section-title">Creator's Thoughts</div>
+          <p class="muted-note">Written in your own voice so the README feels human-authored.</p>
+          <div>
+            <label class="field-label" for="motivation">Why did you build this?</label>
+            <textarea id="motivation" placeholder="Share the problem you ran into or why this tool exists..."></textarea>
+          </div>
+          <div>
+            <label class="field-label" for="keyDecision">Key design choice or trade-off</label>
+            <input id="keyDecision" type="text" placeholder="e.g. Zero API keys; runs locally with free agents." />
+          </div>
+          <div>
+            <label class="field-label" for="caveats">Rough edges or contributor notes</label>
+            <input id="caveats" type="text" placeholder="e.g. Tested on Node 20+; PRs for Windows welcome." />
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="stack-sm">
+          <div class="section-title">Layout &amp; Widgets</div>
+          <div>
+            <label class="field-label" for="theme">README layout theme</label>
+            <select id="theme">
+              <option value="Visual Hero">Visual Hero (Centered header &amp; badges)</option>
+              <option value="Minimalist">Minimalist (Short &amp; practical)</option>
+              <option value="Comprehensive Docs">Comprehensive Docs (TOC &amp; CI/Docker)</option>
+            </select>
+          </div>
+          <div>
+            <label class="check-row"><input id="humanize" type="checkbox" checked /> Apply blader/humanizer prose pass</label>
+            <label class="check-row"><input id="badges" type="checkbox" checked /> Dynamic Shields.io badges</label>
+            <label class="check-row"><input id="directoryTree" type="checkbox" checked /> ASCII directory tree</label>
+            <label class="check-row"><input id="collapsible" type="checkbox" /> Collapsible env &amp; troubleshooting</label>
+            <label class="check-row"><input id="contributors" type="checkbox" checked /> GitHub contributors section</label>
+            <label class="check-row"><input id="showcase" type="checkbox" /> Demo screenshot / GIF placeholder</label>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <details class="plain-fold">
+          <summary>Detected Metadata Overrides</summary>
+          <div class="stack-sm" style="margin-top:10px;">
+            <div class="two-col">
+              <div>
+                <label class="field-label" for="owner">Owner</label>
+                <input id="owner" type="text" />
+              </div>
+              <div>
+                <label class="field-label" for="repo">Repo</label>
+                <input id="repo" type="text" />
+              </div>
+            </div>
+            <div class="two-col">
+              <div>
+                <label class="field-label" for="language">Language</label>
+                <input id="language" type="text" />
+              </div>
+              <div>
+                <label class="field-label" for="license">License</label>
+                <input id="license" type="text" />
+              </div>
+            </div>
+            <div>
+              <label class="field-label" for="installCommand">Install command</label>
+              <input id="installCommand" type="text" />
+            </div>
+            <div>
+              <label class="field-label" for="runCommand">Run command</label>
+              <input id="runCommand" type="text" />
+            </div>
+          </div>
+        </details>
+      </aside>
+
+      <!-- Main Studio Canvas -->
+      <section class="panel">
+        <div class="toolbar">
+          <div class="segmented" role="tablist" aria-label="Workspace views">
+            <button type="button" class="active" data-tab="markdown">Markdown</button>
+            <button type="button" data-tab="preview">Preview</button>
+            <button type="button" data-tab="humanizer">Humanizer Audit</button>
+            <button type="button" data-tab="agents">Free Agents &amp; GitHub</button>
+          </div>
+
+          <div class="actions-row">
+            <span id="metricsLabel" class="muted-note tabular">0 lines · 0 words</span>
+            <button id="copyBtn" type="button" class="btn btn-sm">Copy Markdown</button>
+            <button id="saveGenBtn" type="button" class="btn btn-sm">Save README.generated.md</button>
+            <button id="overwriteBtn" type="button" class="btn btn-sm">Write README.md</button>
+          </div>
+        </div>
+
+        <!-- Tab 1: Markdown Source -->
+        <div id="viewMarkdown">
+          <pre id="markdownOut" class="code-viewport"></pre>
+        </div>
+
+        <!-- Tab 2: Rendered GFM Preview -->
+        <div id="viewPreview" hidden>
+          <div id="previewOut" class="preview-viewport"></div>
+        </div>
+
+        <!-- Tab 3: blader/humanizer Audit & Sandbox -->
+        <div id="viewHumanizer" class="stack-md" hidden>
+          <div>
+            <h2 class="section-title" style="font-size:16px;">Humanizer Audit (blader/humanizer rules)</h2>
+            <p class="muted-note">Detects and replaces AI-sounding puffery, promotional filler, and repetitive cadence while keeping commands, links, and code blocks untouched.</p>
+          </div>
+
+          <div id="humanizeTableWrap"></div>
+
+          <div class="divider"></div>
+
+          <div class="stack-sm">
+            <div class="section-title">Test Humanizer on Any Draft</div>
+            <textarea id="humanizeSandboxIn" placeholder="Paste any AI-written paragraph here (e.g. 'In today's fast-paced world, this cutting-edge tool seamlessly empowers developers to leverage robust workflows.')"></textarea>
+            <div class="actions-row">
+              <button id="runSandboxBtn" type="button" class="btn btn-sm btn-primary">Humanize Draft</button>
+            </div>
+            <pre id="humanizeSandboxOut" class="code-viewport" style="min-height:140px;max-height:240px;"></pre>
+          </div>
+        </div>
+
+        <!-- Tab 4: Free Coding Agents, IDE Handoffs & Simultaneous GitHub Sync -->
+        <div id="viewAgents" class="stack-md" hidden>
+          <div class="stack-sm">
+            <h2 class="section-title" style="font-size:16px;">Free Coding Agents (Zero API Key Required)</h2>
+            <p class="muted-note">Sync your repository metadata, Creator's Thoughts, and blader/humanizer writing rules with free local CLI agents.</p>
+            <div id="agentsTableWrap"></div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="stack-sm">
+            <h2 class="section-title" style="font-size:16px;">IDE Handoff Bundles</h2>
+            <p class="muted-note">Write `.repo-canvas/README.prompt.md` and `.repo-canvas/handoff.md` tailored for your editor.</p>
+            <div class="actions-row">
+              <button type="button" class="btn btn-sm" data-ide="antigravity">Antigravity Handoff</button>
+              <button type="button" class="btn btn-sm" data-ide="cursor">Cursor Handoff</button>
+              <button type="button" class="btn btn-sm" data-ide="vscode-copilot">VS Code Copilot Handoff</button>
+              <button type="button" class="btn btn-sm" data-ide="windsurf">Windsurf Handoff</button>
+            </div>
+            <pre id="agentPromptOut" class="code-viewport" style="min-height:180px;max-height:300px;">Select an agent or IDE handoff above to preview or run the exact prompt.</pre>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="stack-sm">
+            <h2 class="section-title" style="font-size:16px;">Simultaneous GitHub Sync &amp; PR Commands</h2>
+            <div id="githubDetailsWrap" class="muted-note">No GitHub repository synced yet.</div>
+            <pre id="githubCmdsOut" class="code-viewport" style="min-height:120px;max-height:180px;"></pre>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    let currentMetadata = null;
+    let currentMarkdown = '';
+    let currentHumanizeChanges = [];
+    let currentGithubCommands = [];
+    let activeTab = 'markdown';
+    let confirmOverwrite = false;
+
+    const el = (id) => document.getElementById(id);
+
+    function setStatus(text, kind = '') {
+      const node = el('statusMsg');
+      node.textContent = text;
+      node.className = 'status-line' + (kind === 'ok' ? ' status-ok' : kind === 'warn' ? ' status-warn' : '');
+    }
+
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function safeUrl(url) {
+      const trimmed = String(url || '').trim();
+      if (/^(https?:\/\/|\/|\.\/|#)/i.test(trimmed)) return trimmed;
+      return '#';
+    }
+
+    function renderInline(text) {
+      return escapeHtml(text)
+        .replace(/\!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => '<img alt="' + alt + '" src="' + safeUrl(url) + '" style="max-width:100%;vertical-align:middle;" />')
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => '<a href="' + safeUrl(url) + '" target="_blank" rel="noreferrer">' + label + '</a>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/`([^`]+)`/g, '<code>$1</code>');
+    }
+
+    function renderMarkdownPreview(md) {
+      const lines = md.split(/\r?\n/);
+      let html = '';
+      let inCode = false;
+      let codeBuf = [];
+
+      for (const line of lines) {
+        if (line.startsWith('```')) {
+          if (!inCode) {
+            inCode = true;
+            codeBuf = [];
+          } else {
+            html += '<pre><code>' + escapeHtml(codeBuf.join('\n')) + '</code></pre>';
+            inCode = false;
+          }
+          continue;
+        }
+        if (inCode) { codeBuf.push(line); continue; }
+        if (line === '<div align="center">' || line === '</div>') {
+          html += line === '<div align="center">' ? '<div style="text-align:center;">' : '</div>';
+          continue;
+        }
+        if (line === '<details>' || line === '</details>') { html += line; continue; }
+        if (line.startsWith('<summary>') && line.endsWith('</summary>')) {
+          html += '<summary>' + escapeHtml(line.slice(9, -10)) + '</summary>';
+          continue;
+        }
+        if (line.startsWith('<!--')) continue;
+        if (line.startsWith('# ')) html += '<h1>' + escapeHtml(line.slice(2)) + '</h1>';
+        else if (line.startsWith('## ')) html += '<h2>' + escapeHtml(line.slice(3)) + '</h2>';
+        else if (line.startsWith('> ')) html += '<blockquote>' + renderInline(line.slice(2)) + '</blockquote>';
+        else if (line.startsWith('- ')) html += '<div style="margin-left:16px;">• ' + renderInline(line.slice(2)) + '</div>';
+        else if (line.trim() === '') html += '<br />';
+        else html += '<p>' + renderInline(line) + '</p>';
+      }
+      return html;
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      el('viewMarkdown').hidden = tab !== 'markdown';
+      el('viewPreview').hidden = tab !== 'preview';
+      el('viewHumanizer').hidden = tab !== 'humanizer';
+      el('viewAgents').hidden = tab !== 'agents';
+
+      document.querySelectorAll('[data-tab]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+      document.querySelectorAll('[data-nav]').forEach((btn) => {
+        const mapped = btn.dataset.nav === 'github' ? 'agents' : btn.dataset.nav;
+        btn.classList.toggle('active', mapped === tab);
+      });
+    }
+
+    function renderMetaStrip() {
+      if (!currentMetadata) return;
+      const parts = [];
+      const repoSlug = currentMetadata.owner && currentMetadata.repo
+        ? currentMetadata.owner + '/' + currentMetadata.repo
+        : currentMetadata.title;
+      parts.push('<strong>' + escapeHtml(repoSlug) + '</strong>');
+      parts.push(escapeHtml(currentMetadata.language || 'Unknown'));
+      parts.push(escapeHtml(currentMetadata.packageManager || 'npm'));
+      parts.push('License: ' + escapeHtml(currentMetadata.license || 'Not specified'));
+      if (currentMetadata.github) {
+        parts.push(currentMetadata.github.stars + ' stars');
+        parts.push(currentMetadata.github.forks + ' forks');
+        parts.push('GitHub synced (' + escapeHtml(currentMetadata.github.source) + ')');
+      } else {
+        parts.push('Local scan');
+      }
+      if (currentMetadata.ciWorkflows && currentMetadata.ciWorkflows.length) {
+        parts.push(currentMetadata.ciWorkflows.length + ' CI workflow' + (currentMetadata.ciWorkflows.length === 1 ? '' : 's'));
+      }
+      el('metaSummaryLine').innerHTML = parts.join(' <span aria-hidden="true">·</span> ');
+    }
+
+    function renderHumanizerTable() {
+      const wrap = el('humanizeTableWrap');
+      if (!currentHumanizeChanges.length) {
+        wrap.innerHTML = '<p class="muted-note">No AI-writing patterns found in the current README draft.</p>';
+        return;
+      }
+      const rows = currentHumanizeChanges.map((c) =>
+        '<tr>' +
+          '<td>' + escapeHtml(c.pattern) + '</td>' +
+          '<td class="mono">' + escapeHtml(c.original) + '</td>' +
+          '<td class="mono">' + escapeHtml(c.replacement) + '</td>' +
+          '<td>' + escapeHtml(c.reason) + '</td>' +
+        '</tr>'
+      ).join('');
+      wrap.innerHTML =
+        '<table class="data-table">' +
+          '<thead><tr><th>Rule</th><th>Original</th><th>Replacement</th><th>Why</th></tr></thead>' +
+          '<tbody>' + rows + '</tbody>' +
+        '</table>';
+    }
+
+    function renderGithubDetails() {
+      const wrap = el('githubDetailsWrap');
+      const gh = currentMetadata && currentMetadata.github;
+      if (!gh) {
+        wrap.textContent = 'No live GitHub repository linked yet. Enter owner/repo in the left sidebar and click Sync Local + GitHub.';
+      } else {
+        const info = [
+          '<strong>' + escapeHtml(gh.fullName) + '</strong>',
+          'Default branch: ' + escapeHtml(gh.defaultBranch),
+          gh.stars + ' stars · ' + gh.forks + ' forks · ' + gh.openIssues + ' open issues',
+          gh.latestRelease ? 'Release: ' + escapeHtml(gh.latestRelease) : '',
+          gh.topics.length ? 'Topics: ' + escapeHtml(gh.topics.slice(0, 6).join(', ')) : ''
+        ].filter(Boolean).join(' · ');
+        wrap.innerHTML = info;
+      }
+      el('githubCmdsOut').textContent = currentGithubCommands.join('\n');
+    }
+
+    function updateViews() {
+      el('markdownOut').textContent = currentMarkdown;
+      el('previewOut').innerHTML = renderMarkdownPreview(currentMarkdown);
+      const lines = currentMarkdown ? currentMarkdown.split(/\r?\n/).length : 0;
+      const words = currentMarkdown.trim() ? currentMarkdown.trim().split(/\s+/).length : 0;
+      el('metricsLabel').textContent = lines + ' lines · ' + words + ' words · ' + currentHumanizeChanges.length + ' humanized';
+      renderMetaStrip();
+      renderHumanizerTable();
+      renderGithubDetails();
+    }
+
+    function getPayload() {
+      const metadata = {
+        ...(currentMetadata || {}),
+        owner: el('owner').value.trim(),
+        repo: el('repo').value.trim(),
+        language: el('language').value.trim(),
+        license: el('license').value.trim(),
+        installCommand: el('installCommand').value.trim(),
+        runCommand: el('runCommand').value.trim()
+      };
+      const answers = {
+        title: el('title').value,
+        tagline: el('tagline').value,
+        description: el('description').value,
+        thoughts: {
+          motivation: el('motivation').value,
+          keyDecision: el('keyDecision').value,
+          caveats: el('caveats').value
+        },
+        theme: el('theme').value,
+        badges: el('badges').checked,
+        directoryTree: el('directoryTree').checked,
+        collapsible: el('collapsible').checked,
+        contributors: el('contributors').checked,
+        showcase: el('showcase').checked,
+        humanize: el('humanize').checked
+      };
+      return { metadata, answers };
+    }
+
+    function hydrateInputs(meta) {
+      currentMetadata = meta;
+      el('title').value = meta.title || '';
+      el('tagline').value = meta.tagline || '';
+      el('description').value = meta.description || '';
+      el('owner').value = meta.owner || '';
+      el('repo').value = meta.repo || '';
+      if (meta.owner && meta.repo && !el('githubInput').value.trim()) {
+        el('githubInput').value = meta.owner + '/' + meta.repo;
+      }
+      el('language').value = meta.language || '';
+      el('license').value = meta.license || '';
+      el('installCommand').value = meta.installCommand || '';
+      el('runCommand').value = meta.runCommand || '';
+    }
+
+    async function scan(mode = 'merge') {
+      const repo = el('githubInput').value.trim();
+      setStatus(mode === 'remote' ? 'Scanning GitHub repository...' : 'Scanning local workspace and GitHub...');
+      const params = new URLSearchParams({ mode });
+      if (repo) params.set('repo', repo);
+      const res = await fetch('/api/scan?' + params.toString());
+      const data = await res.json();
+      hydrateInputs(data.metadata);
+      await generate();
+      setStatus(data.metadata.github ? 'Synced local + GitHub metadata.' : 'Local workspace scanned.', 'ok');
+    }
+
+    async function generate() {
+      const res = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(getPayload())
+      });
+      const data = await res.json();
+      currentMarkdown = data.markdown || '';
+      currentHumanizeChanges = data.humanizeChanges || [];
+      currentGithubCommands = data.githubCommands || [];
+      updateViews();
+    }
+
+    async function loadAgents() {
+      const res = await fetch('/api/agents');
+      const data = await res.json();
+      const wrap = el('agentsTableWrap');
+      const rows = (data.agents || []).map((a) => {
+        const availability = a.available
+          ? '<span class="status-ok">Detected locally</span>'
+          : '<span class="muted-note">Not on PATH</span>';
+        return '<tr>' +
+          '<td><strong>' + escapeHtml(a.name) + '</strong><div class="muted-note">' + escapeHtml(a.freeTier) + '</div></td>' +
+          '<td>' + availability + '<div class="mono muted-note">' + escapeHtml(a.installHint) + '</div></td>' +
+          '<td><button type="button" class="btn btn-sm" data-run-agent="' + escapeHtml(a.id) + '">' + (a.available ? 'Run Agent' : 'Prepare Prompt') + '</button></td>' +
+        '</tr>';
+      }).join('');
+      wrap.innerHTML =
+        '<table class="data-table">' +
+          '<thead><tr><th>Free Coding Agent</th><th>Status &amp; Setup</th><th>Action</th></tr></thead>' +
+          '<tbody>' + rows + '</tbody>' +
+        '</table>';
+
+      wrap.querySelectorAll('[data-run-agent]').forEach((btn) => {
+        btn.addEventListener('click', () => runAgent(btn.dataset.runAgent));
+      });
+    }
+
+    async function runAgent(agentId) {
+      setStatus('Preparing sync with ' + agentId + '...');
+      const payload = { ...getPayload(), agent: agentId, markdown: currentMarkdown };
+      const res = await fetch('/api/agent', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      el('agentPromptOut').textContent = '# CLI Command:\n' + (data.cliPreview || '') + '\n\n# Agent Prompt (includes Creator Thoughts + blader/humanizer rules):\n' + (data.prompt || '');
+      if (data.executed && data.markdown) {
+        currentMarkdown = data.markdown;
+        updateViews();
+        setStatus('README refined via ' + agentId + '.', 'ok');
+      } else {
+        setStatus(data.message || 'Prompt prepared for ' + agentId + '.', 'warn');
+      }
+    }
+
+    async function runHandoff(ide) {
+      setStatus('Writing ' + ide + ' handoff bundle...');
+      const res = await fetch('/api/handoff', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...getPayload(), ide, markdown: currentMarkdown })
+      });
+      const data = await res.json();
+      el('agentPromptOut').textContent = '# Saved to ' + data.path + ' and ' + data.handoffPath + '\n\n' + (data.prompt || '');
+      setStatus('Handoff files written to ' + data.path, 'ok');
+    }
+
+    function downloadReadme() {
+      const blob = new Blob([currentMarkdown], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'README.md';
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatus('Downloaded README.md.', 'ok');
+    }
+
+    // Event bindings
+    document.querySelectorAll('[data-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.querySelectorAll('[data-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nav = btn.dataset.nav;
+        switchTab(nav === 'github' ? 'agents' : nav);
+      });
+    });
+
+    document.querySelectorAll('[data-ide]').forEach((btn) => {
+      btn.addEventListener('click', () => runHandoff(btn.dataset.ide));
+    });
+
+    el('syncMergeBtn').addEventListener('click', () => scan('merge'));
+    el('syncRemoteBtn').addEventListener('click', () => scan('remote'));
+    el('exportTopBtn').addEventListener('click', downloadReadme);
+
+    el('copyBtn').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(currentMarkdown);
+      setStatus('Markdown copied to clipboard.', 'ok');
+    });
+
+    el('saveGenBtn').addEventListener('click', async () => {
+      const res = await fetch('/api/save', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ content: currentMarkdown, target: 'generated' })
+      });
+      const data = await res.json();
+      if (res.ok) setStatus('Saved ' + data.path, 'ok');
+      else setStatus(data.error || 'Save failed.', 'warn');
+    });
+
+    el('overwriteBtn').addEventListener('click', async () => {
+      if (!confirmOverwrite) {
+        confirmOverwrite = true;
+        el('overwriteBtn').textContent = 'Confirm Overwrite README.md';
+        setStatus('Click Confirm Overwrite README.md to replace README.md in workspace.', 'warn');
+        setTimeout(() => {
+          confirmOverwrite = false;
+          el('overwriteBtn').textContent = 'Write README.md';
+        }, 5000);
+        return;
+      }
+      confirmOverwrite = false;
+      el('overwriteBtn').textContent = 'Write README.md';
+      const res = await fetch('/api/save', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ content: currentMarkdown, target: 'readme' })
+      });
+      const data = await res.json();
+      if (res.ok) setStatus('Wrote ' + data.path, 'ok');
+      else setStatus(data.error || 'Write failed.', 'warn');
+    });
+
+    el('runSandboxBtn').addEventListener('click', async () => {
+      const text = el('humanizeSandboxIn').value;
+      const res = await fetch('/api/humanize', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ markdown: text })
+      });
+      const data = await res.json();
+      const summary = (data.changes || []).length
+        ? '\n\n---\nRewrites applied (' + data.changes.length + '): ' + data.changes.map((c) => c.original + ' -> ' + c.replacement).join(', ')
+        : '\n\n---\nNo AI patterns detected.';
+      el('humanizeSandboxOut').textContent = (data.markdown || '') + summary;
+    });
+
+    for (const id of [
+      'title', 'tagline', 'description', 'motivation', 'keyDecision', 'caveats',
+      'theme', 'humanize', 'badges', 'directoryTree', 'collapsible', 'contributors', 'showcase',
+      'owner', 'repo', 'language', 'license', 'installCommand', 'runCommand'
+    ]) {
+      el(id).addEventListener('input', generate);
+      el(id).addEventListener('change', generate);
+    }
+
+    Promise.all([scan('merge'), loadAgents()]).catch((err) => setStatus(String(err), 'warn'));
+  </script>
+</body>
+</html>

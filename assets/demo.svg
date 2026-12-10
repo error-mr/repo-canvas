@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 460" width="860" height="460" role="img" aria-label="Animated terminal demo of npx repo-canvas scanning a repository, collecting creator thoughts, running the humanizer pass, and writing README.md">
+  <style>
+    .bg { fill: #0f172a; }
+    .chrome { fill: #1e293b; }
+    .border { fill: none; stroke: #334155; stroke-width: 1.5; }
+    .title { fill: #94a3b8; font: 600 13px 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .mono { font: 400 13.5px 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .cmd { fill: #f1f5f9; }
+    .muted { fill: #94a3b8; }
+    .accent { fill: #60a5fa; }
+    .ok { fill: #4ade80; }
+    .warn { fill: #fbbf24; }
+    .step { opacity: 0; animation: appear 12s infinite; }
+    .s1 { animation-delay: 0s; }
+    .s2 { animation-delay: 1.4s; }
+    .s3 { animation-delay: 2.8s; }
+    .s4 { animation-delay: 4.2s; }
+    .s5 { animation-delay: 5.8s; }
+    .s6 { animation-delay: 7.4s; }
+    .s7 { animation-delay: 9.0s; }
+    .cursor { fill: #60a5fa; animation: blink 1s step-end infinite; }
+    @keyframes appear {
+      0%, 8% { opacity: 0; }
+      10%, 94% { opacity: 1; }
+      97%, 100% { opacity: 0; }
+    }
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+  </style>
+
+  <rect x="2" y="2" width="856" height="456" rx="10" class="bg" />
+  <path d="M2 12 C2 6 6 2 12 2 L848 2 C854 2 858 6 858 12 L858 40 L2 40 Z" class="chrome" />
+  <rect x="2" y="2" width="856" height="456" rx="10" class="border" />
+
+  <circle cx="24" cy="21" r="6" fill="#ef4444" />
+  <circle cx="44" cy="21" r="6" fill="#f59e0b" />
+  <circle cx="64" cy="21" r="6" fill="#22c55e" />
+  <text x="430" y="25" text-anchor="middle" class="title">repo-canvas — interactive CLI &amp; GitHub sync</text>
+
+  <g class="mono">
+    <text x="24" y="72" class="accent">$</text>
+    <text x="40" y="72" class="cmd">npx repo-canvas --repo error-mr/repo-canvas --agent opencode</text>
+
+    <g class="step s1">
+      <text x="24" y="104" class="accent">┌  repo-canvas</text>
+      <text x="24" y="128" class="muted">│  Detected: error-mr/repo-canvas · TypeScript · npm · MIT</text>
+      <text x="24" y="150" class="muted">│  GitHub sync: live metadata, CI workflows &amp; contributors loaded</text>
+      <text x="24" y="172" class="muted">│  Free agents on PATH: opencode, gemini, ollama</text>
+    </g>
+
+    <g class="step s2">
+      <text x="24" y="204" class="ok">◆</text>
+      <text x="42" y="204" class="cmd">Creator's thoughts — why did you build this?</text>
+      <text x="24" y="226" class="muted">│  "Wanted human-sounding READMEs without paying for API keys."</text>
+    </g>
+
+    <g class="step s3">
+      <text x="24" y="258" class="ok">◆</text>
+      <text x="42" y="258" class="cmd">Layout &amp; widgets: Visual Hero · Badges · Tree · Details · Demo</text>
+    </g>
+
+    <g class="step s4">
+      <text x="24" y="290" class="ok">◆</text>
+      <text x="42" y="290" class="cmd">blader/humanizer prose pass: enabled (stripped 6 AI clichés)</text>
+    </g>
+
+    <g class="step s5">
+      <text x="24" y="322" class="ok">✓</text>
+      <text x="42" y="322" class="cmd">Synced with OpenCode (free plan) · no API key requested</text>
+    </g>
+
+    <g class="step s6">
+      <text x="24" y="354" class="warn">│</text>
+      <text x="42" y="354" class="muted">GitHub PR helper: gh pr create --repo error-mr/repo-canvas</text>
+    </g>
+
+    <g class="step s7">
+      <text x="24" y="390" class="ok">└  README generated at README.md</text>
+      <text x="24" y="422" class="accent">$</text>
+      <rect x="40" y="409" width="9" height="16" class="cursor" />
+    </g>
+  </g>
+</svg>

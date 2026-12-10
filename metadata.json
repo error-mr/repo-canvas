@@ -1,0 +1,5 @@
+{
+  "name": "repo-canvas",
+  "description": "A TypeScript CLI that scans local repositories and generates polished README files.",
+  "requestFramePermissions": []
+}
