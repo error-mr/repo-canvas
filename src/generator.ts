@@ -1,3 +1,4 @@
+import { buildClickableMermaid } from './docs.js';
 import { buildGitHubSyncCommands } from './github.js';
 import { humanizeMarkdown } from './humanizer.js';
 import type { HumanizeChange, PromptAnswers, RepositoryMetadata } from './types.js';
@@ -26,9 +27,20 @@ export function generateREADMEWithReport({ metadata, answers }: GeneratedReadmeO
       ].join(' ')
     : '';
 
+  const effectiveLogo = answers.logoPath?.trim()
+    ? answers.logoPath.trim()
+    : (answers.autoLogo ? './assets/logo.svg' : '');
+  const logoMarkdown = effectiveLogo
+    ? `<img src="${effectiveLogo}" alt="${answers.title} logo" width="120" />\n\n`
+    : '';
+
   let markdown = answers.theme === 'Visual Hero'
-    ? `<div align="center">\n\n# ${answers.title}\n\n**${answers.tagline}**\n\n${badges}\n\n</div>\n`
-    : `# ${answers.title}\n\n${badges ? `${badges}\n\n` : ''}**${answers.tagline}**\n`;
+    ? `<div align="center">\n\n${logoMarkdown}# ${answers.title}\n\n**${answers.tagline}**\n\n${badges}\n\n</div>\n`
+    : `${logoMarkdown}# ${answers.title}\n\n${badges ? `${badges}\n\n` : ''}**${answers.tagline}**\n`;
+
+  if (answers.bannerPath?.trim()) {
+    markdown += `\n![${answers.title} banner](${answers.bannerPath.trim()})\n`;
+  }
 
   const introText = answers.description || metadata.description || `A ${metadata.language} project.`;
   markdown += `\n${introText}\n`;
@@ -43,14 +55,18 @@ export function generateREADMEWithReport({ metadata, answers }: GeneratedReadmeO
     (metadata.dockerfiles && metadata.dockerfiles.length > 0) ||
     (metadata.ciWorkflows && metadata.ciWorkflows.length > 0)
   );
+  const showArch = Boolean(answers.architectureDiagram && ((metadata.modules?.length ?? 0) > 0 || repo));
+  const showAuthorRepos = Boolean(answers.authorRepos && (metadata.authorRepos?.length ?? 0) > 0 && metadata.owner);
 
   if (answers.theme === 'Comprehensive Docs') {
     markdown += '\n## Table of Contents\n\n';
     if (hasThoughts) markdown += '- [Why I Built This](#why-i-built-this)\n';
+    if (showArch) markdown += '- [Architecture](#architecture)\n';
     markdown += '- [Installation](#installation)\n- [Usage](#usage)\n';
     if (hasScripts) markdown += '- [Available Scripts](#available-scripts)\n';
     if (answers.directoryTree) markdown += '- [Project Structure](#project-structure)\n';
     if (hasInfra) markdown += '- [Build & Deployment](#build--deployment)\n';
+    if (showAuthorRepos) markdown += `- [More Projects by @${metadata.owner}](#more-projects-by-${metadata.owner.toLowerCase()})\n`;
     markdown += '- [Contributing](#contributing)\n- [License](#license)\n';
   }
 
@@ -67,7 +83,17 @@ export function generateREADMEWithReport({ metadata, answers }: GeneratedReadmeO
     }
   }
 
-  markdown += `\n## Installation\n\n\`\`\`bash\n${metadata.installCommand}\n\`\`\`\n\n## Usage\n\n\`\`\`bash\n${metadata.runCommand}\n\`\`\`\n`;
+  if (showArch) {
+    markdown += `\n## Architecture\n\nClick any node in the diagram to jump directly to its source file.\n\n${buildClickableMermaid(metadata)}\n`;
+  }
+
+  markdown += `\n## Installation\n\n\`\`\`bash\n${metadata.installCommand}\n\`\`\`\n`;
+
+  if (answers.powershell && metadata.powershellInstall) {
+    markdown += `\n### Windows PowerShell\n\n\`\`\`powershell\n${metadata.powershellInstall}\n\`\`\`\n`;
+  }
+
+  markdown += `\n## Usage\n\n\`\`\`bash\n${metadata.runCommand}\n\`\`\`\n`;
 
   if (hasScripts && answers.theme !== 'Minimalist') {
     const scriptRows = Object.entries(metadata.scripts)
@@ -114,8 +140,17 @@ export function generateREADMEWithReport({ metadata, answers }: GeneratedReadmeO
     }
   }
 
+  if (showAuthorRepos && metadata.authorRepos) {
+    markdown += `\n## More Projects by @${metadata.owner}\n\n| Repository | Language | Stars | Description |\n| --- | --- | ---: | --- |\n`;
+    for (const r of metadata.authorRepos.slice(0, 5)) {
+      markdown += `| [${r.name}](${r.url}) | ${r.language} | ${r.stars} | ${r.description || '—'} |\n`;
+    }
+  }
+
   if (answers.showcase) {
-    markdown += '\n## Demo\n\n<!-- Replace this placeholder with a screenshot or GIF: ![Demo](./demo.gif) -->\n';
+    markdown += answers.demoSvg
+      ? `\n## Demo\n\n![${answers.title} terminal demo](./assets/demo.svg)\n`
+      : '\n## Demo\n\n<!-- Replace this placeholder with a screenshot or GIF: ![Demo](./demo.gif) -->\n';
   }
 
   markdown += '\n## Contributing\n\nIssues and pull requests are welcome. Open an issue first if you are planning a larger change.\n';

@@ -20,6 +20,21 @@ export interface GitHubContributor {
   url: string;
 }
 
+export interface AuthorRepo {
+  name: string;
+  fullName: string;
+  url: string;
+  description: string;
+  language: string;
+  stars: number;
+}
+
+export interface GitCommitSummary {
+  sha: string;
+  date: string;
+  message: string;
+}
+
 export interface GitHubRepoInfo {
   owner: string;
   repo: string;
@@ -44,6 +59,27 @@ export interface EntryPointSummary {
   summary: string;
 }
 
+export interface ArchitectureNode {
+  id: string;
+  label: string;
+  file: string;
+  role: string;
+  exports: string[];
+  imports: string[];
+  group: 'entry' | 'core' | 'infra' | 'ui';
+}
+
+export interface ArchitectureEdge {
+  from: string;
+  to: string;
+  label?: string;
+}
+
+export interface DetectedAssets {
+  logos: string[];
+  banners: string[];
+}
+
 export interface ProjectMetadata {
   title: string;
   description: string;
@@ -58,10 +94,16 @@ export interface ProjectMetadata {
   license: string;
   installCommand: string;
   runCommand: string;
+  powershellInstall?: string;
   envExample: string[];
   dockerfiles: string[];
   ciWorkflows: string[];
   entryPoints: EntryPointSummary[];
+  modules?: ArchitectureNode[];
+  edges?: ArchitectureEdge[];
+  assets?: DetectedAssets;
+  gitHistory?: GitCommitSummary[];
+  authorRepos?: AuthorRepo[];
   folderTree: string;
   github?: GitHubRepoInfo;
 }
@@ -86,6 +128,13 @@ export interface PromptAnswers {
   contributors: boolean;
   showcase: boolean;
   humanize?: boolean;
+  architectureDiagram?: boolean;
+  powershell?: boolean;
+  authorRepos?: boolean;
+  logoPath?: string;
+  bannerPath?: string;
+  autoLogo?: boolean;
+  demoSvg?: boolean;
 }
 
 export interface HumanizeChange {
@@ -98,6 +147,21 @@ export interface HumanizeChange {
 export interface HumanizeResult {
   markdown: string;
   changes: HumanizeChange[];
+}
+
+export interface CompletenessCheckItem {
+  id: string;
+  label: string;
+  status: 'pass' | 'warn';
+  detail: string;
+}
+
+export interface CompanionDocs {
+  contributing: string;
+  changelog: string;
+  workflow: string;
+  demoSvg: string;
+  logoSvg: string;
 }
 
 export interface AgentInfo {

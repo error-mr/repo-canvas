@@ -1,13 +1,7 @@
 import * as clack from '@clack/prompts';
-import type { AgentId, AgentInfo, PromptAnswers, Theme } from './types.js';
+import type { AgentId, AgentInfo, ProjectMetadata, PromptAnswers, Theme } from './types.js';
 
 export type { PromptAnswers, Theme } from './types.js';
-
-interface DetectedMetadata {
-  title: string;
-  tagline: string;
-  description: string;
-}
 
 export interface WizardResult {
   answers: PromptAnswers;
@@ -15,7 +9,7 @@ export interface WizardResult {
 }
 
 export async function collectAnswers(
-  detected: DetectedMetadata,
+  detected: Pick<ProjectMetadata, 'title' | 'tagline' | 'description'> & Partial<ProjectMetadata>,
   agents: AgentInfo[] = []
 ): Promise<PromptAnswers | null> {
   const result = await collectWizardAnswers(detected, agents, { askAgentChoice: false });
@@ -23,7 +17,7 @@ export async function collectAnswers(
 }
 
 export async function collectWizardAnswers(
-  detected: DetectedMetadata,
+  detected: Pick<ProjectMetadata, 'title' | 'tagline' | 'description'> & Partial<ProjectMetadata>,
   agents: AgentInfo[] = [],
   options: { askAgentChoice?: boolean } = {}
 ): Promise<WizardResult | null> {
@@ -69,11 +63,36 @@ export async function collectWizardAnswers(
   });
   if (clack.isCancel(caveats)) return null;
 
+  const detectedLogos = detected.assets?.logos ?? [];
+  let logoPath = '';
+  let autoLogo = false;
+  if (detectedLogos.length > 0) {
+    const logoChoice = await clack.select({
+      message: 'Choose a project logo',
+      initialValue: detectedLogos[0],
+      options: [
+        ...detectedLogos.map((file) => ({ value: file, label: file })),
+        { value: '__auto__', label: 'Auto-generate SVG logo (assets/logo.svg)' },
+        { value: '__none__', label: 'No logo' }
+      ]
+    });
+    if (clack.isCancel(logoChoice)) return null;
+    if (logoChoice === '__auto__') autoLogo = true;
+    else if (logoChoice !== '__none__') logoPath = String(logoChoice);
+  } else {
+    const genLogo = await clack.confirm({
+      message: 'No logo found in repo — auto-generate an SVG logo (assets/logo.svg)?',
+      initialValue: true
+    });
+    if (clack.isCancel(genLogo)) return null;
+    autoLogo = Boolean(genLogo);
+  }
+
   const theme = await clack.select({
     message: 'Choose a README layout',
     initialValue: 'Visual Hero',
     options: [
-      { value: 'Visual Hero', label: 'Visual Hero', hint: 'Centered header, badges, and showcase' },
+      { value: 'Visual Hero', label: 'Visual Hero', hint: 'Centered header, logo, badges, and showcase' },
       { value: 'Minimalist', label: 'Minimalist', hint: 'Short and practical' },
       { value: 'Comprehensive Docs', label: 'Comprehensive Docs', hint: 'Table of contents and build details' }
     ]
@@ -83,13 +102,16 @@ export async function collectWizardAnswers(
   const widgets = await clack.multiselect({
     message: 'Choose README widgets',
     required: false,
-    initialValues: ['Badges', 'Directory tree'],
+    initialValues: ['Badges', 'Architecture', 'PowerShell', 'Directory tree', 'Demo SVG'],
     options: [
       { value: 'Badges', label: 'Dynamic Shields.io badges' },
+      { value: 'Architecture', label: 'Clickable Mermaid architecture diagram' },
+      { value: 'PowerShell', label: 'Windows PowerShell install command' },
       { value: 'Directory tree', label: 'ASCII directory tree' },
       { value: 'Collapsible', label: 'Collapsible environment/troubleshooting sections' },
       { value: 'Contributors', label: 'GitHub contributor grid' },
-      { value: 'Showcase', label: 'Demo GIF/screenshot showcase' }
+      { value: 'Author repos', label: 'More projects by the same GitHub author' },
+      { value: 'Demo SVG', label: 'Auto-generated animated SVG terminal demo' }
     ]
   });
   if (clack.isCancel(widgets)) return null;
@@ -132,10 +154,16 @@ export async function collectWizardAnswers(
       },
       theme: theme as Theme,
       badges: selected.has('Badges'),
+      architectureDiagram: selected.has('Architecture'),
+      powershell: selected.has('PowerShell'),
       directoryTree: selected.has('Directory tree'),
       collapsible: selected.has('Collapsible'),
       contributors: selected.has('Contributors'),
-      showcase: selected.has('Showcase'),
+      authorRepos: selected.has('Author repos'),
+      showcase: selected.has('Demo SVG'),
+      demoSvg: selected.has('Demo SVG'),
+      logoPath: logoPath || undefined,
+      autoLogo,
       humanize: Boolean(humanize)
     },
     selectedAgent

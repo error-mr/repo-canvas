@@ -4,7 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>repo-canvas</title>
-  <meta name="description" content="Generate human-sounding README files synced with local repositories, GitHub, and free coding agents." />
+  <meta name="description" content="Generate human-sounding README files synced with local repositories, GitHub, clickable architecture diagrams, and free coding agents." />
+  <link rel="icon" type="image/jpeg" href="/assets/aistudio/image_98febf27_6b6289df.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -45,18 +46,41 @@
       margin: 0;
     }
 
-    /* Top Bar Contract: 3 zones separated by gap-8 */
+    /* Scroll reveal animations (compositor-only: opacity + transform) */
+    .reveal {
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 280ms var(--ease), transform 280ms var(--ease);
+    }
+    .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1; transform: none; transition: none; }
+      * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+
+    /* Top Bar Contract: 3 zones separated by gap-8 (32px) */
     .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 32px;
-      padding: 14px 24px;
+      padding: 12px 24px;
       border-bottom: 1px solid var(--border);
-      background: var(--surface);
+      background: rgba(30, 41, 59, 0.96);
+      backdrop-filter: blur(8px);
     }
 
     .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
       font-family: var(--font-display);
       font-size: 18px;
       font-weight: 700;
@@ -64,6 +88,13 @@
       text-decoration: none;
       white-space: nowrap;
       flex-shrink: 0;
+    }
+
+    .brand img {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      object-fit: cover;
     }
 
     .topnav {
@@ -97,14 +128,9 @@
       border-bottom-color: var(--accent);
     }
 
-    .top-cta {
-      flex-shrink: 0;
-    }
+    .top-cta { flex-shrink: 0; }
 
-    /* Buttons & Inputs */
-    button, input, select, textarea {
-      font-family: inherit;
-    }
+    button, input, select, textarea { font-family: inherit; }
 
     .btn {
       display: inline-flex;
@@ -121,10 +147,11 @@
       cursor: pointer;
       white-space: nowrap;
       flex-shrink: 0;
-      transition: background 150ms var(--ease), border-color 150ms var(--ease);
+      transition: background 150ms var(--ease), border-color 150ms var(--ease), transform 150ms var(--ease);
     }
 
     .btn:hover { background: var(--surface-hover); border-color: #475569; }
+    .btn:active { transform: scale(0.98); }
     .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
@@ -135,11 +162,7 @@
       border-color: var(--accent);
       color: #ffffff;
     }
-
-    .btn-primary:hover {
-      background: var(--accent-hover);
-      border-color: var(--accent-hover);
-    }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 
     .btn-sm {
       min-height: 36px;
@@ -158,10 +181,7 @@
       line-height: 1.45;
     }
 
-    textarea {
-      resize: vertical;
-      min-height: 68px;
-    }
+    textarea { resize: vertical; min-height: 64px; }
 
     label.field-label {
       display: block;
@@ -171,11 +191,10 @@
       margin-bottom: 6px;
     }
 
-    /* App Shell */
     .shell {
       max-width: 1440px;
       margin: 0 auto;
-      padding: 20px 24px 32px;
+      padding: 20px 24px 40px;
     }
 
     .meta-strip {
@@ -199,10 +218,7 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .meta-line strong {
-      color: var(--text);
-      font-weight: 600;
-    }
+    .meta-line strong { color: var(--text); font-weight: 600; }
 
     .grid {
       display: grid;
@@ -226,47 +242,21 @@
     .stack-md { display: flex; flex-direction: column; gap: 16px; }
     .stack-sm { display: flex; flex-direction: column; gap: 10px; }
 
-    .divider {
-      height: 1px;
-      background: var(--border);
-      margin: 4px 0;
-    }
-
-    .section-title {
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--text);
-      margin-bottom: 4px;
-    }
-
-    .muted-note {
-      font-size: 12px;
-      color: var(--muted);
-      margin: 0;
-    }
-
-    .two-col {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
+    .divider { height: 1px; background: var(--border); margin: 4px 0; }
+    .section-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+    .muted-note { font-size: 12px; color: var(--muted); margin: 0; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
     .check-row {
       display: flex;
       align-items: center;
       gap: 10px;
-      min-height: 32px;
+      min-height: 30px;
       font-size: 13px;
       color: var(--text);
       cursor: pointer;
     }
-
-    .check-row input {
-      width: 16px;
-      height: 16px;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
+    .check-row input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
 
     .segmented {
       display: inline-flex;
@@ -275,6 +265,7 @@
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 8px;
+      flex-wrap: wrap;
     }
 
     .segmented button {
@@ -290,10 +281,7 @@
       transition: background 150ms var(--ease), color 150ms var(--ease);
     }
 
-    .segmented button.active {
-      background: var(--surface);
-      color: var(--text);
-    }
+    .segmented button.active { background: var(--surface); color: var(--text); }
 
     .toolbar {
       display: flex;
@@ -306,12 +294,7 @@
       border-bottom: 1px solid var(--border);
     }
 
-    .actions-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
+    .actions-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
     .code-viewport {
       margin: 0;
@@ -324,8 +307,8 @@
       line-height: 1.6;
       white-space: pre-wrap;
       word-break: break-word;
-      min-height: 580px;
-      max-height: 760px;
+      min-height: 460px;
+      max-height: 700px;
       overflow: auto;
       font-variant-numeric: tabular-nums;
     }
@@ -335,22 +318,20 @@
       border: 1px solid var(--border);
       border-radius: 6px;
       padding: 24px 28px;
-      min-height: 580px;
-      max-height: 760px;
+      min-height: 460px;
+      max-height: 700px;
       overflow: auto;
       font-size: 15px;
       line-height: 1.65;
     }
 
-    .preview-viewport h1, .preview-viewport h2 {
+    .preview-viewport h1, .preview-viewport h2, .preview-viewport h3 {
       border-bottom: 1px solid var(--border);
-      padding-bottom: 8px;
-      margin-top: 24px;
-      margin-bottom: 12px;
+      padding-bottom: 6px;
+      margin-top: 20px;
+      margin-bottom: 10px;
     }
-
-    .preview-viewport h1 { margin-top: 0; font-size: 26px; }
-    .preview-viewport h2 { font-size: 19px; }
+    .preview-viewport h1 { margin-top: 0; font-size: 24px; }
     .preview-viewport pre {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -374,7 +355,6 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 6px;
-      color: var(--text);
     }
     .preview-viewport details {
       border: 1px solid var(--border);
@@ -385,60 +365,91 @@
     .preview-viewport summary { cursor: pointer; font-weight: 600; }
     .preview-viewport a { color: #60a5fa; }
 
-    /* Tables & Structured Lists (No nested card sandwiches) */
+    /* Interactive Clickable Architecture Graph */
+    .arch-split {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 900px) { .arch-split { grid-template-columns: 1fr; } }
+
+    .arch-nodes {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
+    }
+
+    .arch-node-btn {
+      text-align: left;
+      padding: 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 160ms var(--ease), border-color 160ms var(--ease), background 160ms var(--ease);
+    }
+    .arch-node-btn:hover {
+      border-color: #60a5fa;
+      transform: translateY(-2px);
+    }
+    .arch-node-btn.selected {
+      border-color: var(--accent);
+      background: rgba(37, 99, 235, 0.14);
+    }
+    .arch-node-btn.connected {
+      border-color: #64748b;
+      background: rgba(100, 116, 139, 0.12);
+    }
+
+    .arch-node-name { font-family: var(--font-mono); font-size: 13px; font-weight: 600; display: block; }
+    .arch-node-role { font-size: 12px; color: var(--muted); margin-top: 4px; display: block; }
+
     .data-table {
       width: 100%;
       border-collapse: collapse;
       font-size: 13px;
       font-variant-numeric: tabular-nums;
     }
-
     .data-table th, .data-table td {
       text-align: left;
       padding: 10px 12px;
       border-bottom: 1px solid var(--border);
       vertical-align: top;
     }
+    .data-table th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    .data-table tr:hover td { background: rgba(15, 23, 42, 0.45); }
 
-    .data-table th {
-      color: var(--muted);
-      font-weight: 600;
-      font-size: 12px;
-    }
-
-    .data-table tr:hover td {
-      background: rgba(15, 23, 42, 0.45);
-    }
-
-    .status-line {
-      font-size: 12px;
-      color: var(--muted);
-      min-height: 18px;
-    }
-
+    .status-line { font-size: 12px; color: var(--muted); min-height: 18px; }
     .status-ok { color: #4ade80; }
     .status-warn { color: #fbbf24; }
-
     .mono { font-family: var(--font-mono); font-size: 12px; }
     .tabular { font-variant-numeric: tabular-nums; }
 
-    details.plain-fold summary {
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text);
-      padding: 4px 0;
+    .svg-frame {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      overflow: auto;
     }
+    .svg-frame svg, .svg-frame img { max-width: 100%; height: auto; display: block; }
+
+    details.plain-fold summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text); padding: 4px 0; }
   </style>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/">repo-canvas</a>
+    <a class="brand" href="/">
+      <img src="/assets/aistudio/image_98febf27_6b6289df.jpg" alt="repo-canvas logo" referrerPolicy="no-referrer" />
+      <span>repo-canvas</span>
+    </a>
 
     <nav class="topnav" aria-label="Workspace sections">
       <button type="button" class="active" data-nav="markdown">Workspace</button>
-      <button type="button" data-nav="github">GitHub Sync</button>
-      <button type="button" data-nav="humanizer">Humanizer</button>
+      <button type="button" data-nav="architecture">Architecture</button>
+      <button type="button" data-nav="docs">Docs &amp; Audit</button>
       <button type="button" data-nav="agents">Free Agents</button>
     </nav>
 
@@ -448,7 +459,7 @@
   </header>
 
   <main class="shell">
-    <div class="meta-strip">
+    <div class="meta-strip reveal is-visible">
       <div id="metaSummaryLine" class="meta-line">
         <span>Scanning local workspace and GitHub repository...</span>
       </div>
@@ -456,13 +467,13 @@
     </div>
 
     <div class="grid">
-      <!-- Left Rail: Simultaneous Scan + Creator's Thoughts + Wizard -->
-      <aside class="panel stack-md">
+      <!-- Left Rail -->
+      <aside class="panel stack-md reveal is-visible">
         <div class="stack-sm">
           <div class="section-title">Simultaneous GitHub &amp; Local Sync</div>
           <div>
             <label class="field-label" for="githubInput">GitHub owner/repo or URL</label>
-            <input id="githubInput" type="text" placeholder="owner/repo or https://github.com/owner/repo" />
+            <input id="githubInput" type="text" placeholder="error-mr/repo-canvas" />
           </div>
           <div class="actions-row">
             <button id="syncMergeBtn" type="button" class="btn btn-sm btn-primary">Sync Local + GitHub</button>
@@ -492,40 +503,51 @@
 
         <div class="stack-sm">
           <div class="section-title">Creator's Thoughts</div>
-          <p class="muted-note">Written in your own voice so the README feels human-authored.</p>
+          <p class="muted-note">Keeps the README grounded in your own engineering voice.</p>
           <div>
             <label class="field-label" for="motivation">Why did you build this?</label>
-            <textarea id="motivation" placeholder="Share the problem you ran into or why this tool exists..."></textarea>
+            <textarea id="motivation" placeholder="Share the real problem you ran into..."></textarea>
           </div>
           <div>
             <label class="field-label" for="keyDecision">Key design choice or trade-off</label>
-            <input id="keyDecision" type="text" placeholder="e.g. Zero API keys; runs locally with free agents." />
+            <input id="keyDecision" type="text" placeholder="e.g. Zero API keys; syncs local + GitHub." />
           </div>
           <div>
             <label class="field-label" for="caveats">Rough edges or contributor notes</label>
-            <input id="caveats" type="text" placeholder="e.g. Tested on Node 20+; PRs for Windows welcome." />
+            <input id="caveats" type="text" placeholder="e.g. Node 18+; Windows PowerShell ready." />
           </div>
         </div>
 
         <div class="divider"></div>
 
         <div class="stack-sm">
-          <div class="section-title">Layout &amp; Widgets</div>
+          <div class="section-title">Logo, Layout &amp; Widgets</div>
+          <div>
+            <label class="field-label" for="logoSelect">Project logo source</label>
+            <select id="logoSelect">
+              <option value="public/assets/aistudio/image_98febf27_6b6289df.jpg">Repo Canvas custom logo</option>
+              <option value="__auto__">Auto-generate SVG logo from repo metadata</option>
+              <option value="">No logo</option>
+            </select>
+          </div>
           <div>
             <label class="field-label" for="theme">README layout theme</label>
             <select id="theme">
-              <option value="Visual Hero">Visual Hero (Centered header &amp; badges)</option>
+              <option value="Visual Hero">Visual Hero (Centered logo, header &amp; badges)</option>
               <option value="Minimalist">Minimalist (Short &amp; practical)</option>
               <option value="Comprehensive Docs">Comprehensive Docs (TOC &amp; CI/Docker)</option>
             </select>
           </div>
           <div>
             <label class="check-row"><input id="humanize" type="checkbox" checked /> Apply blader/humanizer prose pass</label>
+            <label class="check-row"><input id="architectureDiagram" type="checkbox" checked /> Clickable Mermaid architecture</label>
+            <label class="check-row"><input id="powershell" type="checkbox" checked /> Windows PowerShell install block</label>
             <label class="check-row"><input id="badges" type="checkbox" checked /> Dynamic Shields.io badges</label>
             <label class="check-row"><input id="directoryTree" type="checkbox" checked /> ASCII directory tree</label>
-            <label class="check-row"><input id="collapsible" type="checkbox" /> Collapsible env &amp; troubleshooting</label>
+            <label class="check-row"><input id="collapsible" type="checkbox" checked /> Collapsible env &amp; troubleshooting</label>
             <label class="check-row"><input id="contributors" type="checkbox" checked /> GitHub contributors section</label>
-            <label class="check-row"><input id="showcase" type="checkbox" /> Demo screenshot / GIF placeholder</label>
+            <label class="check-row"><input id="authorRepos" type="checkbox" checked /> More projects by same author</label>
+            <label class="check-row"><input id="demoSvg" type="checkbox" checked /> Animated terminal SVG demo</label>
           </div>
         </div>
 
@@ -535,49 +557,35 @@
           <summary>Detected Metadata Overrides</summary>
           <div class="stack-sm" style="margin-top:10px;">
             <div class="two-col">
-              <div>
-                <label class="field-label" for="owner">Owner</label>
-                <input id="owner" type="text" />
-              </div>
-              <div>
-                <label class="field-label" for="repo">Repo</label>
-                <input id="repo" type="text" />
-              </div>
+              <div><label class="field-label" for="owner">Owner</label><input id="owner" type="text" /></div>
+              <div><label class="field-label" for="repo">Repo</label><input id="repo" type="text" /></div>
             </div>
             <div class="two-col">
-              <div>
-                <label class="field-label" for="language">Language</label>
-                <input id="language" type="text" />
-              </div>
-              <div>
-                <label class="field-label" for="license">License</label>
-                <input id="license" type="text" />
-              </div>
+              <div><label class="field-label" for="language">Language</label><input id="language" type="text" /></div>
+              <div><label class="field-label" for="license">License</label><input id="license" type="text" /></div>
             </div>
-            <div>
-              <label class="field-label" for="installCommand">Install command</label>
-              <input id="installCommand" type="text" />
-            </div>
-            <div>
-              <label class="field-label" for="runCommand">Run command</label>
-              <input id="runCommand" type="text" />
-            </div>
+            <div><label class="field-label" for="installCommand">Install command</label><input id="installCommand" type="text" /></div>
+            <div><label class="field-label" for="runCommand">Run command</label><input id="runCommand" type="text" /></div>
+            <div><label class="field-label" for="powershellInstall">PowerShell install</label><input id="powershellInstall" type="text" /></div>
           </div>
         </details>
       </aside>
 
       <!-- Main Studio Canvas -->
-      <section class="panel">
+      <section class="panel reveal is-visible">
         <div class="toolbar">
           <div class="segmented" role="tablist" aria-label="Workspace views">
             <button type="button" class="active" data-tab="markdown">Markdown</button>
             <button type="button" data-tab="preview">Preview</button>
-            <button type="button" data-tab="humanizer">Humanizer Audit</button>
+            <button type="button" data-tab="architecture">Architecture</button>
+            <button type="button" data-tab="docs">Docs, Demo &amp; Audit</button>
+            <button type="button" data-tab="humanizer">Humanizer</button>
             <button type="button" data-tab="agents">Free Agents &amp; GitHub</button>
           </div>
 
           <div class="actions-row">
             <span id="metricsLabel" class="muted-note tabular">0 lines · 0 words</span>
+            <button id="copyPsBtn" type="button" class="btn btn-sm">Copy PowerShell</button>
             <button id="copyBtn" type="button" class="btn btn-sm">Copy Markdown</button>
             <button id="saveGenBtn" type="button" class="btn btn-sm">Save README.generated.md</button>
             <button id="overwriteBtn" type="button" class="btn btn-sm">Write README.md</button>
@@ -589,59 +597,140 @@
           <pre id="markdownOut" class="code-viewport"></pre>
         </div>
 
-        <!-- Tab 2: Rendered GFM Preview -->
+        <!-- Tab 2: Rendered Preview -->
         <div id="viewPreview" hidden>
           <div id="previewOut" class="preview-viewport"></div>
         </div>
 
-        <!-- Tab 3: blader/humanizer Audit & Sandbox -->
-        <div id="viewHumanizer" class="stack-md" hidden>
+        <!-- Tab 3: Interactive Clickable Architecture Explorer -->
+        <div id="viewArchitecture" class="stack-md" hidden>
           <div>
-            <h2 class="section-title" style="font-size:16px;">Humanizer Audit (blader/humanizer rules)</h2>
-            <p class="muted-note">Detects and replaces AI-sounding puffery, promotional filler, and repetitive cadence while keeping commands, links, and code blocks untouched.</p>
+            <h2 style="font-size:16px;">Interactive Architecture Explorer</h2>
+            <p class="muted-note">Click any module branch below to inspect its role, exports, connected files, and source code—or copy the clickable Mermaid diagram for GitHub.</p>
           </div>
 
-          <div id="humanizeTableWrap"></div>
+          <div class="arch-split">
+            <div class="stack-sm">
+              <div class="section-title">Scanned Modules &amp; Branches</div>
+              <div id="archNodesGrid" class="arch-nodes"></div>
+            </div>
+
+            <div class="stack-sm">
+              <div class="section-title">Module Inspector</div>
+              <div id="archInspector" class="panel" style="background:var(--bg);padding:14px;">
+                <p class="muted-note">Select a module node on the left to inspect its code and GitHub link.</p>
+              </div>
+            </div>
+          </div>
 
           <div class="divider"></div>
 
           <div class="stack-sm">
-            <div class="section-title">Test Humanizer on Any Draft</div>
-            <textarea id="humanizeSandboxIn" placeholder="Paste any AI-written paragraph here (e.g. 'In today's fast-paced world, this cutting-edge tool seamlessly empowers developers to leverage robust workflows.')"></textarea>
-            <div class="actions-row">
-              <button id="runSandboxBtn" type="button" class="btn btn-sm btn-primary">Humanize Draft</button>
+            <div class="actions-row" style="justify-content:space-between;">
+              <div class="section-title">Clickable Mermaid Code (for GitHub README)</div>
+              <button id="copyMermaidBtn" type="button" class="btn btn-sm">Copy Mermaid</button>
             </div>
-            <pre id="humanizeSandboxOut" class="code-viewport" style="min-height:140px;max-height:240px;"></pre>
+            <pre id="mermaidOut" class="code-viewport" style="min-height:180px;max-height:280px;"></pre>
           </div>
         </div>
 
-        <!-- Tab 4: Free Coding Agents, IDE Handoffs & Simultaneous GitHub Sync -->
+        <!-- Tab 4: Companion Docs, Auto-Logo, Animated Demo & Completeness Audit -->
+        <div id="viewDocs" class="stack-md" hidden>
+          <div class="stack-sm">
+            <h2 style="font-size:16px;">README Completeness &amp; Link Checker</h2>
+            <div id="auditTableWrap"></div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="stack-sm">
+            <div class="actions-row" style="justify-content:space-between;">
+              <div>
+                <h2 style="font-size:16px;">Per-Repo Animated Terminal Demo &amp; Auto-Logo</h2>
+                <p class="muted-note">Tailored automatically to the scanned repository and selected logo.</p>
+              </div>
+              <div class="actions-row">
+                <button id="saveDemoBtn" type="button" class="btn btn-sm btn-primary">Save assets/demo.svg</button>
+                <button id="saveAutoLogoBtn" type="button" class="btn btn-sm">Save assets/logo.svg</button>
+              </div>
+            </div>
+            <div class="two-col">
+              <div>
+                <label class="field-label">Auto-Generated Logo Preview</label>
+                <div id="autoLogoPreview" class="svg-frame"></div>
+              </div>
+              <div>
+                <label class="field-label">Selected Repo Logo</label>
+                <div id="selectedLogoPreview" class="svg-frame"></div>
+              </div>
+            </div>
+            <label class="field-label">Animated Terminal Walkthrough (assets/demo.svg)</label>
+            <div id="demoSvgPreview" class="svg-frame"></div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="stack-sm">
+            <div class="actions-row" style="justify-content:space-between;">
+              <div class="segmented" role="tablist" aria-label="Companion docs">
+                <button type="button" class="active" data-doc="contributing">CONTRIBUTING.md</button>
+                <button type="button" data-doc="changelog">CHANGELOG.md</button>
+                <button type="button" data-doc="workflow">GitHub Action YML</button>
+              </div>
+              <div class="actions-row">
+                <button id="copyDocBtn" type="button" class="btn btn-sm">Copy File</button>
+                <button id="saveDocBtn" type="button" class="btn btn-sm btn-primary">Save to Workspace</button>
+              </div>
+            </div>
+            <pre id="docPreviewOut" class="code-viewport" style="min-height:220px;max-height:360px;"></pre>
+          </div>
+        </div>
+
+        <!-- Tab 5: blader/humanizer Audit -->
+        <div id="viewHumanizer" class="stack-md" hidden>
+          <div>
+            <h2 style="font-size:16px;">Humanizer Audit (blader/humanizer rules)</h2>
+            <p class="muted-note">Detects and replaces AI puffery, hype adjectives, and robotic phrasing while leaving code blocks and URLs untouched.</p>
+          </div>
+          <div id="humanizeTableWrap"></div>
+          <div class="divider"></div>
+          <div class="stack-sm">
+            <div class="section-title">Test Humanizer on Any Draft</div>
+            <textarea id="humanizeSandboxIn" placeholder="Paste any AI-written paragraph here..."></textarea>
+            <div class="actions-row">
+              <button id="runSandboxBtn" type="button" class="btn btn-sm btn-primary">Humanize Draft</button>
+            </div>
+            <pre id="humanizeSandboxOut" class="code-viewport" style="min-height:130px;max-height:220px;"></pre>
+          </div>
+        </div>
+
+        <!-- Tab 6: Free Coding Agents & Simultaneous GitHub Sync -->
         <div id="viewAgents" class="stack-md" hidden>
           <div class="stack-sm">
-            <h2 class="section-title" style="font-size:16px;">Free Coding Agents (Zero API Key Required)</h2>
-            <p class="muted-note">Sync your repository metadata, Creator's Thoughts, and blader/humanizer writing rules with free local CLI agents.</p>
+            <h2 style="font-size:16px;">Free Coding Agents (Zero API Keys)</h2>
+            <p class="muted-note">Run local CLI coding agents or export prompt bundles with Creator's Thoughts and blader/humanizer rules.</p>
             <div id="agentsTableWrap"></div>
           </div>
 
           <div class="divider"></div>
 
           <div class="stack-sm">
-            <h2 class="section-title" style="font-size:16px;">IDE Handoff Bundles</h2>
-            <p class="muted-note">Write `.repo-canvas/README.prompt.md` and `.repo-canvas/handoff.md` tailored for your editor.</p>
+            <h2 style="font-size:16px;">IDE Handoff Bundles</h2>
             <div class="actions-row">
               <button type="button" class="btn btn-sm" data-ide="antigravity">Antigravity Handoff</button>
               <button type="button" class="btn btn-sm" data-ide="cursor">Cursor Handoff</button>
               <button type="button" class="btn btn-sm" data-ide="vscode-copilot">VS Code Copilot Handoff</button>
               <button type="button" class="btn btn-sm" data-ide="windsurf">Windsurf Handoff</button>
             </div>
-            <pre id="agentPromptOut" class="code-viewport" style="min-height:180px;max-height:300px;">Select an agent or IDE handoff above to preview or run the exact prompt.</pre>
+            <pre id="agentPromptOut" class="code-viewport" style="min-height:180px;max-height:280px;">Select an agent or IDE handoff above to preview or run the exact prompt.</pre>
           </div>
 
           <div class="divider"></div>
 
           <div class="stack-sm">
-            <h2 class="section-title" style="font-size:16px;">Simultaneous GitHub Sync &amp; PR Commands</h2>
+            <h2 style="font-size:16px;">Simultaneous GitHub Sync, Author Repos &amp; PowerShell</h2>
             <div id="githubDetailsWrap" class="muted-note">No GitHub repository synced yet.</div>
+            <div id="authorReposWrap"></div>
             <pre id="githubCmdsOut" class="code-viewport" style="min-height:120px;max-height:180px;"></pre>
           </div>
         </div>
@@ -654,7 +743,12 @@
     let currentMarkdown = '';
     let currentHumanizeChanges = [];
     let currentGithubCommands = [];
+    let currentChecks = [];
+    let currentMermaid = '';
+    let currentDocs = { contributing: '', changelog: '', workflow: '', demoSvg: '', logoSvg: '' };
     let activeTab = 'markdown';
+    let activeDocKey = 'contributing';
+    let selectedModuleId = null;
     let confirmOverwrite = false;
 
     const el = (id) => document.getElementById(id);
@@ -681,7 +775,7 @@
 
     function renderInline(text) {
       return escapeHtml(text)
-        .replace(/\!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => '<img alt="' + alt + '" src="' + safeUrl(url) + '" style="max-width:100%;vertical-align:middle;" />')
+        .replace(/\!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => '<img alt="' + alt + '" src="' + safeUrl(url) + '" referrerPolicy="no-referrer" style="max-width:100%;vertical-align:middle;" />')
         .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => '<a href="' + safeUrl(url) + '" target="_blank" rel="noreferrer">' + label + '</a>')
         .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
         .replace(/`([^`]+)`/g, '<code>$1</code>');
@@ -695,13 +789,8 @@
 
       for (const line of lines) {
         if (line.startsWith('```')) {
-          if (!inCode) {
-            inCode = true;
-            codeBuf = [];
-          } else {
-            html += '<pre><code>' + escapeHtml(codeBuf.join('\n')) + '</code></pre>';
-            inCode = false;
-          }
+          if (!inCode) { inCode = true; codeBuf = []; }
+          else { html += '<pre><code>' + escapeHtml(codeBuf.join('\n')) + '</code></pre>'; inCode = false; }
           continue;
         }
         if (inCode) { codeBuf.push(line); continue; }
@@ -709,14 +798,27 @@
           html += line === '<div align="center">' ? '<div style="text-align:center;">' : '</div>';
           continue;
         }
+        if (line.startsWith('<img ')) {
+          const srcMatch = line.match(/src="([^"]+)"/);
+          const altMatch = line.match(/alt="([^"]*)"/);
+          if (srcMatch) {
+            const normalized = srcMatch[1].replace(/^\.\/public\//, '/').replace(/^\.\//, '/');
+            html += '<div style="margin:8px 0;"><img src="' + safeUrl(normalized) + '" alt="' + escapeHtml(altMatch ? altMatch[1] : '') + '" referrerPolicy="no-referrer" style="max-width:120px;border-radius:8px;" /></div>';
+          }
+          continue;
+        }
         if (line === '<details>' || line === '</details>') { html += line; continue; }
         if (line.startsWith('<summary>') && line.endsWith('</summary>')) {
           html += '<summary>' + escapeHtml(line.slice(9, -10)) + '</summary>';
           continue;
         }
-        if (line.startsWith('<!--')) continue;
+        if (line.startsWith('<!--') || line === '---') {
+          if (line === '---') html += '<hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />';
+          continue;
+        }
         if (line.startsWith('# ')) html += '<h1>' + escapeHtml(line.slice(2)) + '</h1>';
         else if (line.startsWith('## ')) html += '<h2>' + escapeHtml(line.slice(3)) + '</h2>';
+        else if (line.startsWith('### ')) html += '<h3>' + escapeHtml(line.slice(4)) + '</h3>';
         else if (line.startsWith('> ')) html += '<blockquote>' + renderInline(line.slice(2)) + '</blockquote>';
         else if (line.startsWith('- ')) html += '<div style="margin-left:16px;">• ' + renderInline(line.slice(2)) + '</div>';
         else if (line.trim() === '') html += '<br />';
@@ -729,6 +831,8 @@
       activeTab = tab;
       el('viewMarkdown').hidden = tab !== 'markdown';
       el('viewPreview').hidden = tab !== 'preview';
+      el('viewArchitecture').hidden = tab !== 'architecture';
+      el('viewDocs').hidden = tab !== 'docs';
       el('viewHumanizer').hidden = tab !== 'humanizer';
       el('viewAgents').hidden = tab !== 'agents';
 
@@ -736,8 +840,7 @@
         btn.classList.toggle('active', btn.dataset.tab === tab);
       });
       document.querySelectorAll('[data-nav]').forEach((btn) => {
-        const mapped = btn.dataset.nav === 'github' ? 'agents' : btn.dataset.nav;
-        btn.classList.toggle('active', mapped === tab);
+        btn.classList.toggle('active', btn.dataset.nav === tab);
       });
     }
 
@@ -754,14 +857,104 @@
       if (currentMetadata.github) {
         parts.push(currentMetadata.github.stars + ' stars');
         parts.push(currentMetadata.github.forks + ' forks');
-        parts.push('GitHub synced (' + escapeHtml(currentMetadata.github.source) + ')');
-      } else {
-        parts.push('Local scan');
       }
-      if (currentMetadata.ciWorkflows && currentMetadata.ciWorkflows.length) {
-        parts.push(currentMetadata.ciWorkflows.length + ' CI workflow' + (currentMetadata.ciWorkflows.length === 1 ? '' : 's'));
-      }
+      parts.push((currentMetadata.modules ? currentMetadata.modules.length : 0) + ' modules');
       el('metaSummaryLine').innerHTML = parts.join(' <span aria-hidden="true">·</span> ');
+    }
+
+    function renderArchitecture() {
+      const modules = (currentMetadata && currentMetadata.modules) || [];
+      const edges = (currentMetadata && currentMetadata.edges) || [];
+      const grid = el('archNodesGrid');
+      el('mermaidOut').textContent = currentMermaid;
+
+      if (!modules.length) {
+        grid.innerHTML = '<p class="muted-note">No modules detected yet.</p>';
+        return;
+      }
+
+      if (!selectedModuleId || !modules.some((m) => m.id === selectedModuleId)) {
+        selectedModuleId = modules[0].id;
+      }
+
+      const connectedIds = new Set();
+      edges.forEach((e) => {
+        if (e.from === selectedModuleId) connectedIds.add(e.to);
+        if (e.to === selectedModuleId) connectedIds.add(e.from);
+      });
+
+      grid.innerHTML = modules.map((mod) => {
+        const cls = mod.id === selectedModuleId
+          ? 'arch-node-btn selected'
+          : (connectedIds.has(mod.id) ? 'arch-node-btn connected' : 'arch-node-btn');
+        return '<button type="button" class="' + cls + '" data-mod-id="' + escapeHtml(mod.id) + '">' +
+          '<span class="arch-node-name">' + escapeHtml(mod.label) + '</span>' +
+          '<span class="arch-node-role">' + escapeHtml(mod.role) + '</span>' +
+        '</button>';
+      }).join('');
+
+      grid.querySelectorAll('[data-mod-id]').forEach((btn) => {
+        btn.addEventListener('click', () => inspectModule(btn.dataset.modId));
+      });
+
+      inspectModule(selectedModuleId);
+    }
+
+    async function inspectModule(modId) {
+      selectedModuleId = modId;
+      const modules = (currentMetadata && currentMetadata.modules) || [];
+      const mod = modules.find((m) => m.id === modId);
+      if (!mod) return;
+
+      document.querySelectorAll('[data-mod-id]').forEach((btn) => {
+        btn.classList.toggle('selected', btn.dataset.modId === modId);
+      });
+
+      const gh = currentMetadata && currentMetadata.github;
+      const branch = gh ? gh.defaultBranch : 'main';
+      const ghLink = currentMetadata && currentMetadata.owner && currentMetadata.repo
+        ? 'https://github.com/' + currentMetadata.owner + '/' + currentMetadata.repo + '/blob/' + encodeURIComponent(branch) + '/' + mod.file
+        : '';
+
+      const inspector = el('archInspector');
+      inspector.innerHTML =
+        '<div class="stack-sm">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            '<strong class="mono">' + escapeHtml(mod.file) + '</strong>' +
+            (ghLink ? '<a href="' + safeUrl(ghLink) + '" target="_blank" rel="noreferrer" class="btn btn-sm">Open on GitHub</a>' : '') +
+          '</div>' +
+          '<div>' + escapeHtml(mod.role) + '</div>' +
+          '<div class="muted-note">Exports: ' + (mod.exports.length ? escapeHtml(mod.exports.join(', ')) : 'none') + '</div>' +
+          '<div class="muted-note">Imports: ' + (mod.imports.length ? escapeHtml(mod.imports.join(', ')) : 'standalone') + '</div>' +
+          '<pre id="modSourceSnippet" class="code-viewport" style="min-height:180px;max-height:260px;">Loading source...</pre>' +
+        '</div>';
+
+      try {
+        const res = await fetch('/api/module-source?file=' + encodeURIComponent(mod.file));
+        const data = await res.json();
+        const snippet = el('modSourceSnippet');
+        if (snippet) snippet.textContent = res.ok ? data.content : (data.error || 'Preview unavailable for remote-only scan.');
+      } catch {
+        const snippet = el('modSourceSnippet');
+        if (snippet) snippet.textContent = 'Source preview unavailable.';
+      }
+    }
+
+    function renderAuditTable() {
+      const wrap = el('auditTableWrap');
+      if (!currentChecks.length) {
+        wrap.innerHTML = '<p class="muted-note">No checks run yet.</p>';
+        return;
+      }
+      wrap.innerHTML = '<table class="data-table"><thead><tr><th>Check</th><th>Status</th><th>Detail</th></tr></thead><tbody>' +
+        currentChecks.map((c) =>
+          '<tr>' +
+            '<td><strong>' + escapeHtml(c.label) + '</strong></td>' +
+            '<td>' + (c.status === 'pass' ? '<span class="status-ok">Pass</span>' : '<span class="status-warn">Attention</span>') + '</td>' +
+            '<td>' + escapeHtml(c.detail) + '</td>' +
+          '</tr>'
+        ).join('') +
+      '</tbody></table>';
     }
 
     function renderHumanizerTable() {
@@ -770,19 +963,12 @@
         wrap.innerHTML = '<p class="muted-note">No AI-writing patterns found in the current README draft.</p>';
         return;
       }
-      const rows = currentHumanizeChanges.map((c) =>
-        '<tr>' +
-          '<td>' + escapeHtml(c.pattern) + '</td>' +
-          '<td class="mono">' + escapeHtml(c.original) + '</td>' +
-          '<td class="mono">' + escapeHtml(c.replacement) + '</td>' +
-          '<td>' + escapeHtml(c.reason) + '</td>' +
-        '</tr>'
-      ).join('');
       wrap.innerHTML =
-        '<table class="data-table">' +
-          '<thead><tr><th>Rule</th><th>Original</th><th>Replacement</th><th>Why</th></tr></thead>' +
-          '<tbody>' + rows + '</tbody>' +
-        '</table>';
+        '<table class="data-table"><thead><tr><th>Rule</th><th>Original</th><th>Replacement</th><th>Why</th></tr></thead><tbody>' +
+        currentHumanizeChanges.map((c) =>
+          '<tr><td>' + escapeHtml(c.pattern) + '</td><td class="mono">' + escapeHtml(c.original) + '</td><td class="mono">' + escapeHtml(c.replacement) + '</td><td>' + escapeHtml(c.reason) + '</td></tr>'
+        ).join('') +
+        '</tbody></table>';
     }
 
     function renderGithubDetails() {
@@ -791,16 +977,37 @@
       if (!gh) {
         wrap.textContent = 'No live GitHub repository linked yet. Enter owner/repo in the left sidebar and click Sync Local + GitHub.';
       } else {
-        const info = [
+        wrap.innerHTML = [
           '<strong>' + escapeHtml(gh.fullName) + '</strong>',
           'Default branch: ' + escapeHtml(gh.defaultBranch),
           gh.stars + ' stars · ' + gh.forks + ' forks · ' + gh.openIssues + ' open issues',
-          gh.latestRelease ? 'Release: ' + escapeHtml(gh.latestRelease) : '',
-          gh.topics.length ? 'Topics: ' + escapeHtml(gh.topics.slice(0, 6).join(', ')) : ''
+          gh.latestRelease ? 'Release: ' + escapeHtml(gh.latestRelease) : ''
         ].filter(Boolean).join(' · ');
-        wrap.innerHTML = info;
       }
+
+      const authorRepos = (currentMetadata && currentMetadata.authorRepos) || [];
+      el('authorReposWrap').innerHTML = authorRepos.length
+        ? '<table class="data-table"><thead><tr><th>More by @' + escapeHtml(currentMetadata.owner) + '</th><th>Language</th><th>Stars</th></tr></thead><tbody>' +
+          authorRepos.map((r) => '<tr><td><a href="' + safeUrl(r.url) + '" target="_blank" rel="noreferrer">' + escapeHtml(r.name) + '</a><div class="muted-note">' + escapeHtml(r.description || '') + '</div></td><td>' + escapeHtml(r.language) + '</td><td class="tabular">' + r.stars + '</td></tr>').join('') +
+          '</tbody></table>'
+        : '';
+
       el('githubCmdsOut').textContent = currentGithubCommands.join('\n');
+    }
+
+    function renderCompanionDocs() {
+      el('autoLogoPreview').innerHTML = currentDocs.logoSvg || '';
+      const sel = el('logoSelect').value;
+      if (sel && sel !== '__auto__') {
+        const src = '/' + sel.replace(/^\.?\//, '').replace(/^public\//, '');
+        el('selectedLogoPreview').innerHTML = '<img src="' + safeUrl(src) + '" alt="Selected logo" referrerPolicy="no-referrer" style="max-height:96px;" />';
+      } else if (sel === '__auto__') {
+        el('selectedLogoPreview').innerHTML = currentDocs.logoSvg || '';
+      } else {
+        el('selectedLogoPreview').innerHTML = '<span class="muted-note">No logo selected</span>';
+      }
+      el('demoSvgPreview').innerHTML = currentDocs.demoSvg || '';
+      el('docPreviewOut').textContent = currentDocs[activeDocKey] || '';
     }
 
     function updateViews() {
@@ -810,11 +1017,14 @@
       const words = currentMarkdown.trim() ? currentMarkdown.trim().split(/\s+/).length : 0;
       el('metricsLabel').textContent = lines + ' lines · ' + words + ' words · ' + currentHumanizeChanges.length + ' humanized';
       renderMetaStrip();
+      renderArchitecture();
+      renderAuditTable();
       renderHumanizerTable();
       renderGithubDetails();
     }
 
     function getPayload() {
+      const logoVal = el('logoSelect').value;
       const metadata = {
         ...(currentMetadata || {}),
         owner: el('owner').value.trim(),
@@ -822,7 +1032,8 @@
         language: el('language').value.trim(),
         license: el('license').value.trim(),
         installCommand: el('installCommand').value.trim(),
-        runCommand: el('runCommand').value.trim()
+        runCommand: el('runCommand').value.trim(),
+        powershellInstall: el('powershellInstall').value.trim()
       };
       const answers = {
         title: el('title').value,
@@ -834,12 +1045,18 @@
           caveats: el('caveats').value
         },
         theme: el('theme').value,
+        humanize: el('humanize').checked,
+        architectureDiagram: el('architectureDiagram').checked,
+        powershell: el('powershell').checked,
         badges: el('badges').checked,
         directoryTree: el('directoryTree').checked,
         collapsible: el('collapsible').checked,
         contributors: el('contributors').checked,
-        showcase: el('showcase').checked,
-        humanize: el('humanize').checked
+        authorRepos: el('authorRepos').checked,
+        showcase: el('demoSvg').checked,
+        demoSvg: el('demoSvg').checked,
+        logoPath: (logoVal && logoVal !== '__auto__') ? './' + logoVal.replace(/^\.?\//, '') : undefined,
+        autoLogo: logoVal === '__auto__'
       };
       return { metadata, answers };
     }
@@ -858,6 +1075,48 @@
       el('license').value = meta.license || '';
       el('installCommand').value = meta.installCommand || '';
       el('runCommand').value = meta.runCommand || '';
+      el('powershellInstall').value = meta.powershellInstall || '';
+
+      const select = el('logoSelect');
+      const logos = (meta.assets && meta.assets.logos) || [];
+      const prev = select.value;
+      select.innerHTML = '';
+      logos.forEach((file) => {
+        const opt = document.createElement('option');
+        opt.value = file;
+        opt.textContent = file.includes('image_98febf27') ? 'Repo Canvas custom logo (' + file + ')' : file;
+        select.appendChild(opt);
+      });
+      const autoOpt = document.createElement('option');
+      autoOpt.value = '__auto__';
+      autoOpt.textContent = 'Auto-generate SVG logo (assets/logo.svg)';
+      select.appendChild(autoOpt);
+      const noneOpt = document.createElement('option');
+      noneOpt.value = '';
+      noneOpt.textContent = 'No logo';
+      select.appendChild(noneOpt);
+
+      if (logos.includes('public/assets/aistudio/image_98febf27_6b6289df.jpg')) {
+        select.value = 'public/assets/aistudio/image_98febf27_6b6289df.jpg';
+      } else if (logos.length) {
+        select.value = logos[0];
+      } else if (prev === '' || prev === '__auto__') {
+        select.value = '__auto__';
+      }
+    }
+
+    async function refreshDocs() {
+      const logoVal = el('logoSelect').value;
+      const res = await fetch('/api/docs', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          metadata: getPayload().metadata,
+          logoPath: (logoVal && logoVal !== '__auto__') ? logoVal : undefined
+        })
+      });
+      currentDocs = await res.json();
+      renderCompanionDocs();
     }
 
     async function scan(mode = 'merge') {
@@ -868,7 +1127,7 @@
       const res = await fetch('/api/scan?' + params.toString());
       const data = await res.json();
       hydrateInputs(data.metadata);
-      await generate();
+      await Promise.all([generate(), refreshDocs()]);
       setStatus(data.metadata.github ? 'Synced local + GitHub metadata.' : 'Local workspace scanned.', 'ok');
     }
 
@@ -882,6 +1141,8 @@
       currentMarkdown = data.markdown || '';
       currentHumanizeChanges = data.humanizeChanges || [];
       currentGithubCommands = data.githubCommands || [];
+      currentChecks = data.checks || [];
+      currentMermaid = data.mermaidSource || '';
       updateViews();
     }
 
@@ -889,21 +1150,16 @@
       const res = await fetch('/api/agents');
       const data = await res.json();
       const wrap = el('agentsTableWrap');
-      const rows = (data.agents || []).map((a) => {
-        const availability = a.available
-          ? '<span class="status-ok">Detected locally</span>'
-          : '<span class="muted-note">Not on PATH</span>';
-        return '<tr>' +
-          '<td><strong>' + escapeHtml(a.name) + '</strong><div class="muted-note">' + escapeHtml(a.freeTier) + '</div></td>' +
-          '<td>' + availability + '<div class="mono muted-note">' + escapeHtml(a.installHint) + '</div></td>' +
-          '<td><button type="button" class="btn btn-sm" data-run-agent="' + escapeHtml(a.id) + '">' + (a.available ? 'Run Agent' : 'Prepare Prompt') + '</button></td>' +
-        '</tr>';
-      }).join('');
       wrap.innerHTML =
-        '<table class="data-table">' +
-          '<thead><tr><th>Free Coding Agent</th><th>Status &amp; Setup</th><th>Action</th></tr></thead>' +
-          '<tbody>' + rows + '</tbody>' +
-        '</table>';
+        '<table class="data-table"><thead><tr><th>Free Coding Agent</th><th>Status &amp; Setup</th><th>Action</th></tr></thead><tbody>' +
+        (data.agents || []).map((a) =>
+          '<tr>' +
+            '<td><strong>' + escapeHtml(a.name) + '</strong><div class="muted-note">' + escapeHtml(a.freeTier) + '</div></td>' +
+            '<td>' + (a.available ? '<span class="status-ok">Detected locally</span>' : '<span class="muted-note">Not on PATH</span>') + '<div class="mono muted-note">' + escapeHtml(a.installHint) + '</div></td>' +
+            '<td><button type="button" class="btn btn-sm" data-run-agent="' + escapeHtml(a.id) + '">' + (a.available ? 'Run Agent' : 'Prepare Prompt') + '</button></td>' +
+          '</tr>'
+        ).join('') +
+        '</tbody></table>';
 
       wrap.querySelectorAll('[data-run-agent]').forEach((btn) => {
         btn.addEventListener('click', () => runAgent(btn.dataset.runAgent));
@@ -912,14 +1168,13 @@
 
     async function runAgent(agentId) {
       setStatus('Preparing sync with ' + agentId + '...');
-      const payload = { ...getPayload(), agent: agentId, markdown: currentMarkdown };
       const res = await fetch('/api/agent', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ ...getPayload(), agent: agentId, markdown: currentMarkdown })
       });
       const data = await res.json();
-      el('agentPromptOut').textContent = '# CLI Command:\n' + (data.cliPreview || '') + '\n\n# Agent Prompt (includes Creator Thoughts + blader/humanizer rules):\n' + (data.prompt || '');
+      el('agentPromptOut').textContent = '# CLI Command:\n' + (data.cliPreview || '') + '\n\n# Agent Prompt:\n' + (data.prompt || '');
       if (data.executed && data.markdown) {
         currentMarkdown = data.markdown;
         updateViews();
@@ -941,6 +1196,17 @@
       setStatus('Handoff files written to ' + data.path, 'ok');
     }
 
+    async function saveSuiteFile(file, content) {
+      const res = await fetch('/api/save-suite', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ file, content })
+      });
+      const data = await res.json();
+      if (res.ok) setStatus('Saved ' + data.path, 'ok');
+      else setStatus(data.error || 'Failed to save ' + file, 'warn');
+    }
+
     function downloadReadme() {
       const blob = new Blob([currentMarkdown], { type: 'text/markdown;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -956,37 +1222,41 @@
     document.querySelectorAll('[data-tab]').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
-
     document.querySelectorAll('[data-nav]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const nav = btn.dataset.nav;
-        switchTab(nav === 'github' ? 'agents' : nav);
-      });
+      btn.addEventListener('click', () => switchTab(btn.dataset.nav));
     });
-
     document.querySelectorAll('[data-ide]').forEach((btn) => {
       btn.addEventListener('click', () => runHandoff(btn.dataset.ide));
+    });
+    document.querySelectorAll('[data-doc]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeDocKey = btn.dataset.doc;
+        document.querySelectorAll('[data-doc]').forEach((b) => b.classList.toggle('active', b.dataset.doc === activeDocKey));
+        renderCompanionDocs();
+      });
     });
 
     el('syncMergeBtn').addEventListener('click', () => scan('merge'));
     el('syncRemoteBtn').addEventListener('click', () => scan('remote'));
     el('exportTopBtn').addEventListener('click', downloadReadme);
 
+    el('copyPsBtn').addEventListener('click', async () => {
+      const ps = el('powershellInstall').value || (currentMetadata && currentMetadata.powershellInstall) || '';
+      await navigator.clipboard.writeText(ps);
+      setStatus('Windows PowerShell command copied.', 'ok');
+    });
+
     el('copyBtn').addEventListener('click', async () => {
       await navigator.clipboard.writeText(currentMarkdown);
       setStatus('Markdown copied to clipboard.', 'ok');
     });
 
-    el('saveGenBtn').addEventListener('click', async () => {
-      const res = await fetch('/api/save', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ content: currentMarkdown, target: 'generated' })
-      });
-      const data = await res.json();
-      if (res.ok) setStatus('Saved ' + data.path, 'ok');
-      else setStatus(data.error || 'Save failed.', 'warn');
+    el('copyMermaidBtn').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(currentMermaid);
+      setStatus('Clickable Mermaid diagram copied.', 'ok');
     });
+
+    el('saveGenBtn').addEventListener('click', () => saveSuiteFile('README.generated.md', currentMarkdown));
 
     el('overwriteBtn').addEventListener('click', async () => {
       if (!confirmOverwrite) {
@@ -1001,22 +1271,31 @@
       }
       confirmOverwrite = false;
       el('overwriteBtn').textContent = 'Write README.md';
-      const res = await fetch('/api/save', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ content: currentMarkdown, target: 'readme' })
-      });
-      const data = await res.json();
-      if (res.ok) setStatus('Wrote ' + data.path, 'ok');
-      else setStatus(data.error || 'Write failed.', 'warn');
+      await saveSuiteFile('README.md', currentMarkdown);
+    });
+
+    el('saveDemoBtn').addEventListener('click', () => saveSuiteFile('assets/demo.svg', currentDocs.demoSvg));
+    el('saveAutoLogoBtn').addEventListener('click', () => saveSuiteFile('assets/logo.svg', currentDocs.logoSvg));
+
+    el('copyDocBtn').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(currentDocs[activeDocKey] || '');
+      setStatus('Copied companion document.', 'ok');
+    });
+
+    el('saveDocBtn').addEventListener('click', () => {
+      const map = {
+        contributing: 'CONTRIBUTING.md',
+        changelog: 'CHANGELOG.md',
+        workflow: '.github/workflows/repo-canvas.yml'
+      };
+      saveSuiteFile(map[activeDocKey], currentDocs[activeDocKey] || '');
     });
 
     el('runSandboxBtn').addEventListener('click', async () => {
-      const text = el('humanizeSandboxIn').value;
       const res = await fetch('/api/humanize', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ markdown: text })
+        body: JSON.stringify({ markdown: el('humanizeSandboxIn').value })
       });
       const data = await res.json();
       const summary = (data.changes || []).length
@@ -1025,14 +1304,25 @@
       el('humanizeSandboxOut').textContent = (data.markdown || '') + summary;
     });
 
+    el('logoSelect').addEventListener('change', () => { generate(); refreshDocs(); });
+
     for (const id of [
       'title', 'tagline', 'description', 'motivation', 'keyDecision', 'caveats',
-      'theme', 'humanize', 'badges', 'directoryTree', 'collapsible', 'contributors', 'showcase',
-      'owner', 'repo', 'language', 'license', 'installCommand', 'runCommand'
+      'theme', 'humanize', 'architectureDiagram', 'powershell', 'badges',
+      'directoryTree', 'collapsible', 'contributors', 'authorRepos', 'demoSvg',
+      'owner', 'repo', 'language', 'license', 'installCommand', 'runCommand', 'powershellInstall'
     ]) {
       el(id).addEventListener('input', generate);
       el(id).addEventListener('change', generate);
     }
+
+    // Scroll reveal observer
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) entry.target.classList.add('is-visible');
+      });
+    }, { threshold: 0.05 });
+    document.querySelectorAll('.reveal').forEach((node) => observer.observe(node));
 
     Promise.all([scan('merge'), loadAgents()]).catch((err) => setStatus(String(err), 'warn'));
   </script>

@@ -2,11 +2,19 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { scanRepository } from './scanner.js';
-import { generateREADMEWithReport } from './generator.js';
+import { generateAutoLogoSvg, generateDemoSvg } from './assets.js';
 import { buildAgentPrompt, buildCliCommandPreview, delegateREADME, prepareHandoff, probeAgents } from './ai.js';
+import {
+  buildClickableMermaid,
+  checkReadmeCompleteness,
+  generateChangelog,
+  generateContributing,
+  generateGitHubActionWorkflow
+} from './docs.js';
+import { generateREADMEWithReport } from './generator.js';
 import { createHandoffPrompt } from './handoff.js';
 import { humanizeMarkdown } from './humanizer.js';
+import { scanRepository } from './scanner.js';
 import type { AgentId, HandoffIde, PromptAnswers, RepositoryMetadata, Theme } from './types.js';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -60,12 +68,28 @@ function normalizeMetadata(input: unknown, fallback: RepositoryMetadata): Reposi
     license: str('license', fallback.license),
     installCommand: str('installCommand', fallback.installCommand),
     runCommand: str('runCommand', fallback.runCommand),
+    powershellInstall: typeof obj.powershellInstall === 'string' ? obj.powershellInstall : fallback.powershellInstall,
     envExample: arr('envExample', fallback.envExample),
     dockerfiles: arr('dockerfiles', fallback.dockerfiles),
     ciWorkflows: arr('ciWorkflows', fallback.ciWorkflows),
     entryPoints: Array.isArray(obj.entryPoints)
       ? (obj.entryPoints as RepositoryMetadata['entryPoints'])
       : fallback.entryPoints,
+    modules: Array.isArray(obj.modules)
+      ? (obj.modules as RepositoryMetadata['modules'])
+      : fallback.modules,
+    edges: Array.isArray(obj.edges)
+      ? (obj.edges as RepositoryMetadata['edges'])
+      : fallback.edges,
+    assets: (typeof obj.assets === 'object' && obj.assets !== null)
+      ? (obj.assets as RepositoryMetadata['assets'])
+      : fallback.assets,
+    gitHistory: Array.isArray(obj.gitHistory)
+      ? (obj.gitHistory as RepositoryMetadata['gitHistory'])
+      : fallback.gitHistory,
+    authorRepos: Array.isArray(obj.authorRepos)
+      ? (obj.authorRepos as RepositoryMetadata['authorRepos'])
+      : fallback.authorRepos,
     folderTree: str('folderTree', fallback.folderTree),
     github: (typeof obj.github === 'object' && obj.github !== null)
       ? (obj.github as RepositoryMetadata['github'])
@@ -92,10 +116,17 @@ function normalizeAnswers(input: unknown, metadata: RepositoryMetadata): PromptA
     },
     theme,
     badges: typeof obj.badges === 'boolean' ? obj.badges : true,
+    architectureDiagram: typeof obj.architectureDiagram === 'boolean' ? obj.architectureDiagram : true,
+    powershell: typeof obj.powershell === 'boolean' ? obj.powershell : true,
     directoryTree: typeof obj.directoryTree === 'boolean' ? obj.directoryTree : true,
     collapsible: typeof obj.collapsible === 'boolean' ? obj.collapsible : false,
     contributors: typeof obj.contributors === 'boolean' ? obj.contributors : true,
-    showcase: typeof obj.showcase === 'boolean' ? obj.showcase : false,
+    authorRepos: typeof obj.authorRepos === 'boolean' ? obj.authorRepos : true,
+    showcase: typeof obj.showcase === 'boolean' ? obj.showcase : true,
+    demoSvg: typeof obj.demoSvg === 'boolean' ? obj.demoSvg : true,
+    logoPath: typeof obj.logoPath === 'string' ? obj.logoPath : undefined,
+    bannerPath: typeof obj.bannerPath === 'string' ? obj.bannerPath : undefined,
+    autoLogo: typeof obj.autoLogo === 'boolean' ? obj.autoLogo : false,
     humanize: typeof obj.humanize === 'boolean' ? obj.humanize : true
   };
 }
@@ -114,12 +145,82 @@ const VALID_AGENTS = new Set<Exclude<AgentId, 'offline'>>([
 
 const VALID_IDES = new Set<HandoffIde>(['antigravity', 'cursor', 'vscode-copilot', 'windsurf']);
 
+const MIME_MAP: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.html': 'text/html; charset=utf-8'
+};
+
+const ALLOWED_SUITE_FILES = new Set([
+  'README.md',
+  'README.generated.md',
+  'CONTRIBUTING.md',
+  'CHANGELOG.md',
+  'assets/demo.svg',
+  'assets/logo.svg',
+  '.github/workflows/repo-canvas.yml'
+]);
+
+async function tryServeStaticAsset(res: http.ServerResponse, pathname: string): Promise<boolean> {
+  if (!pathname.startsWith('/assets/') && !pathname.startsWith('/public/assets/')) return false;
+  const cleanRel = pathname.replace(/^\/+/, '');
+  if (cleanRel.includes('..')) return false;
+
+  const candidates = [
+    path.resolve(process.cwd(), 'public', cleanRel),
+    path.resolve(process.cwd(), cleanRel)
+  ];
+
+  for (const candidate of candidates) {
+    if (!candidate.startsWith(process.cwd())) continue;
+    try {
+      const buf = await fs.readFile(candidate);
+      const ext = path.extname(candidate).toLowerCase();
+      res.writeHead(200, {
+        'content-type': MIME_MAP[ext] ?? 'application/octet-stream',
+        'content-length': buf.length
+      });
+      res.end(buf);
+      return true;
+    } catch { /* try next */ }
+  }
+  return false;
+}
+
+async function resolveLogoDataUri(logoPath?: string): Promise<string | undefined> {
+  if (!logoPath) return undefined;
+  const clean = logoPath.replace(/^\.\//, '').replace(/^\/+/, '');
+  if (clean.includes('..')) return undefined;
+  const candidates = [
+    path.resolve(process.cwd(), clean),
+    path.resolve(process.cwd(), 'public', clean)
+  ];
+  for (const full of candidates) {
+    if (!full.startsWith(process.cwd())) continue;
+    try {
+      const buf = await fs.readFile(full);
+      const ext = path.extname(full).toLowerCase();
+      const mime = MIME_MAP[ext] ?? 'image/png';
+      return `data:${mime};base64,${buf.toString('base64')}`;
+    } catch { /* next */ }
+  }
+  return undefined;
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
 
     if (req.method === 'GET' && url.pathname === '/health') {
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (req.method === 'GET' && (await tryServeStaticAsset(res, url.pathname))) {
+      return;
     }
 
     if (req.method === 'GET' && url.pathname === '/') {
@@ -144,6 +245,23 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { metadata });
     }
 
+    if (req.method === 'GET' && url.pathname === '/api/module-source') {
+      const fileParam = (url.searchParams.get('file') ?? '').replace(/^\/+/, '');
+      if (!fileParam || fileParam.includes('..') || !/^(src|app|lib|public)\/[A-Za-z0-9_./-]+$/.test(fileParam)) {
+        return sendJson(res, 400, { error: 'Invalid module file path.' });
+      }
+      const target = path.resolve(process.cwd(), fileParam);
+      if (!target.startsWith(process.cwd())) {
+        return sendJson(res, 403, { error: 'Access denied.' });
+      }
+      try {
+        const content = await fs.readFile(target, 'utf8');
+        return sendJson(res, 200, { file: fileParam, content: content.slice(0, 12000) });
+      } catch {
+        return sendJson(res, 404, { error: 'Module file not found locally.' });
+      }
+    }
+
     if (req.method === 'GET' && url.pathname === '/api/agents') {
       const agents = await probeAgents();
       return sendJson(res, 200, {
@@ -161,7 +279,33 @@ const server = http.createServer(async (req, res) => {
       const metadata = normalizeMetadata(body.metadata, scanned);
       const answers = normalizeAnswers(body.answers, metadata);
       const report = generateREADMEWithReport({ metadata, answers });
-      return sendJson(res, 200, report);
+      const checks = await checkReadmeCompleteness(report.markdown, metadata, process.cwd());
+      const mermaidSource = buildClickableMermaid(metadata);
+      return sendJson(res, 200, { ...report, checks, mermaidSource });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/docs') {
+      const body = await readJsonBody(req);
+      const scanned = await scanRepository({ includeGitHub: false });
+      const metadata = normalizeMetadata(body.metadata, scanned);
+      const logoPath = typeof body.logoPath === 'string' ? body.logoPath : undefined;
+      const logoDataUri = await resolveLogoDataUri(logoPath);
+      return sendJson(res, 200, {
+        contributing: generateContributing(metadata),
+        changelog: generateChangelog(metadata),
+        workflow: generateGitHubActionWorkflow(metadata),
+        demoSvg: generateDemoSvg(metadata, { logoDataUri }),
+        logoSvg: generateAutoLogoSvg(metadata)
+      });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/check') {
+      const body = await readJsonBody(req);
+      const scanned = await scanRepository({ includeGitHub: false });
+      const metadata = normalizeMetadata(body.metadata, scanned);
+      const markdown = typeof body.markdown === 'string' ? body.markdown : '';
+      const checks = await checkReadmeCompleteness(markdown, metadata, process.cwd());
+      return sendJson(res, 200, { checks });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/humanize') {
@@ -243,6 +387,19 @@ const server = http.createServer(async (req, res) => {
       }
       const target = body.target === 'readme' ? 'README.md' : 'README.generated.md';
       const outPath = path.join(process.cwd(), target);
+      await fs.writeFile(outPath, content, 'utf8');
+      return sendJson(res, 200, { path: path.relative(process.cwd(), outPath) });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/save-suite') {
+      const body = await readJsonBody(req);
+      const file = typeof body.file === 'string' ? body.file : '';
+      const content = typeof body.content === 'string' ? body.content : '';
+      if (!ALLOWED_SUITE_FILES.has(file) || !content.trim()) {
+        return sendJson(res, 400, { error: 'Invalid file target or empty content.' });
+      }
+      const outPath = path.resolve(process.cwd(), file);
+      await fs.mkdir(path.dirname(outPath), { recursive: true });
       await fs.writeFile(outPath, content, 'utf8');
       return sendJson(res, 200, { path: path.relative(process.cwd(), outPath) });
     }

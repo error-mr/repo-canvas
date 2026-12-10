@@ -1,13 +1,23 @@
 import type { Dirent } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { execa } from 'execa';
 import {
+  fetchAuthorRepos,
+  fetchGitHubCommits,
   fetchGitHubMetadata,
   fetchGitHubRawFile,
   fetchGitHubTree,
   parseGitHubRepoInput
 } from './github.js';
-import type { EntryPointSummary, ProjectMetadata } from './types.js';
+import type {
+  ArchitectureEdge,
+  ArchitectureNode,
+  DetectedAssets,
+  EntryPointSummary,
+  GitCommitSummary,
+  ProjectMetadata
+} from './types.js';
 
 export interface ScanOptions {
   cwd?: string;
@@ -141,6 +151,185 @@ function summarizeSourceText(file: string, content: string): EntryPointSummary |
   return { file, summary: parts.join('; ') };
 }
 
+function inferModuleRole(file: string, exports: string[]): { role: string; group: ArchitectureNode['group'] } {
+  const lower = file.toLowerCase();
+  if (lower.includes('server')) return { role: 'HTTP server & API endpoints', group: 'ui' };
+  if (lower.includes('index.html') || lower.includes('public/')) return { role: 'Interactive Web Studio UI', group: 'ui' };
+  if (lower.includes('index') || lower.includes('main')) return { role: 'CLI / application entrypoint', group: 'entry' };
+  if (lower.includes('prompt')) return { role: 'Interactive terminal wizard', group: 'entry' };
+  if (lower.includes('scan')) return { role: 'Local codebase & manifest scanner', group: 'core' };
+  if (lower.includes('github')) return { role: 'Simultaneous GitHub API & gh CLI sync', group: 'infra' };
+  if (lower.includes('humaniz')) return { role: 'blader/humanizer anti-AI prose filter', group: 'core' };
+  if (lower.includes('generat')) return { role: 'Markdown, badge & diagram generator', group: 'core' };
+  if (lower.includes('ai') || lower.includes('agent')) return { role: 'Zero-key coding agent orchestrator', group: 'infra' };
+  if (lower.includes('handoff')) return { role: 'IDE handoff prompt builder', group: 'infra' };
+  if (lower.includes('output')) return { role: 'Safe README file writer', group: 'core' };
+  if (lower.includes('asset') || lower.includes('demo') || lower.includes('logo')) return { role: 'SVG logo & animated demo generator', group: 'core' };
+  if (lower.includes('doc')) return { role: 'Companion docs & completeness audit', group: 'core' };
+  if (lower.includes('type')) return { role: 'Shared TypeScript interfaces', group: 'core' };
+  return {
+    role: exports.length ? `Module exporting ${exports.slice(0, 3).join(', ')}` : 'Project module',
+    group: 'core'
+  };
+}
+
+function sanitizeMermaidId(file: string): string {
+  return file.replace(/[^A-Za-z0-9]/g, '_').replace(/^_+|_+$/g, '');
+}
+
+async function scanArchitectureGraph(root: string): Promise<{ modules: ArchitectureNode[]; edges: ArchitectureEdge[] }> {
+  const modules: ArchitectureNode[] = [];
+  const edges: ArchitectureEdge[] = [];
+  const candidateFiles: string[] = [];
+
+  for (const dir of ['src', 'app', 'lib']) {
+    const fullDir = path.join(root, dir);
+    try {
+      const items = await fs.readdir(fullDir, { withFileTypes: true });
+      for (const item of items) {
+        if (item.isFile() && /\.(ts|tsx|js|jsx|mjs|py|go|rs)$/i.test(item.name)) {
+          candidateFiles.push(`${dir}/${item.name}`);
+        }
+      }
+    } catch { /* dir missing */ }
+  }
+
+  if (await exists(path.join(root, 'public/index.html'))) {
+    candidateFiles.push('public/index.html');
+  }
+
+  if (!candidateFiles.length) {
+    try {
+      const rootItems = await fs.readdir(root, { withFileTypes: true });
+      for (const item of rootItems) {
+        if (item.isFile() && /\.(ts|js|py|go|rs)$/i.test(item.name)) {
+          candidateFiles.push(item.name);
+        }
+      }
+    } catch { /* ignore */ }
+  }
+
+  const fileContents = new Map<string, string>();
+  await Promise.all(candidateFiles.slice(0, 18).map(async (rel) => {
+    fileContents.set(rel, await readText(path.join(root, rel)));
+  }));
+
+  const stemToFile = new Map<string, string>();
+  for (const rel of fileContents.keys()) {
+    const stem = rel.replace(/\.(ts|tsx|js|jsx|mjs|py|go|rs)$/i, '');
+    stemToFile.set(stem, rel);
+  }
+
+  for (const [rel, content] of fileContents.entries()) {
+    const exportsList: string[] = [];
+    const importsList: string[] = [];
+
+    for (const line of content.split(/\r?\n/)) {
+      const expMatch = line.match(/export\s+(?:async\s+)?(?:function|class|const|interface|type)\s+([A-Za-z0-9_]+)/);
+      if (expMatch && !exportsList.includes(expMatch[1])) exportsList.push(expMatch[1]);
+
+      const impMatch = line.match(/from\s+['"](\.[^'"]+)['"]/);
+      if (impMatch) {
+        const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(rel), impMatch[1]))
+          .replace(/\.(js|ts|tsx|jsx|mjs)$/, '');
+        const target = stemToFile.get(resolved);
+        if (target && target !== rel && !importsList.includes(target)) {
+          importsList.push(target);
+        }
+      }
+    }
+
+    const { role, group } = inferModuleRole(rel, exportsList);
+    modules.push({
+      id: sanitizeMermaidId(rel),
+      label: path.posix.basename(rel),
+      file: rel,
+      role,
+      exports: exportsList.slice(0, 8),
+      imports: importsList,
+      group
+    });
+  }
+
+  for (const mod of modules) {
+    for (const targetFile of mod.imports) {
+      const targetId = sanitizeMermaidId(targetFile);
+      if (modules.some((m) => m.id === targetId)) {
+        edges.push({ from: mod.id, to: targetId });
+      }
+    }
+  }
+
+  return { modules, edges };
+}
+
+async function detectAssets(root: string): Promise<DetectedAssets> {
+  const logos: string[] = [];
+  const banners: string[] = [];
+  const dirs = ['.', 'assets', 'public', 'public/assets', 'public/assets/aistudio', 'images', 'docs', '.github'];
+
+  for (const dir of dirs) {
+    const full = path.join(root, dir);
+    try {
+      const entries = await fs.readdir(full, { withFileTypes: true });
+      for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        if (!/\.(png|jpe?g|svg|webp|gif)$/i.test(entry.name)) continue;
+        const rel = dir === '.' ? entry.name : `${dir}/${entry.name}`;
+        const lower = rel.toLowerCase();
+        if (lower.includes('banner') || lower.includes('hero') || lower.includes('cover') || lower.includes('demo')) {
+          banners.push(rel);
+        } else {
+          logos.push(rel);
+        }
+      }
+    } catch { /* ignore */ }
+  }
+
+  return {
+    logos: Array.from(new Set(logos)).slice(0, 10),
+    banners: Array.from(new Set(banners)).slice(0, 10)
+  };
+}
+
+async function readLocalGitHistory(root: string): Promise<GitCommitSummary[]> {
+  try {
+    const res = await execa('git', ['log', '-n', '12', '--pretty=format:%h|%cs|%s'], {
+      cwd: root,
+      reject: false,
+      timeout: 2500
+    });
+    if (res.exitCode !== 0 || !res.stdout.trim()) return [];
+    return res.stdout
+      .split(/\r?\n/)
+      .map((line) => {
+        const [sha, date, ...msg] = line.split('|');
+        return { sha: sha ?? '', date: date ?? '', message: msg.join('|') };
+      })
+      .filter((c) => Boolean(c.message));
+  } catch {
+    return [];
+  }
+}
+
+export function buildPowerShellInstall(
+  owner: string,
+  repo: string,
+  installCommand: string,
+  runCommand: string,
+  hasBin = false
+): string {
+  const slug = owner && repo ? `${owner}/${repo}` : '';
+  if (hasBin && slug) {
+    return `npx github:${slug}`;
+  }
+  if (slug) {
+    const dir = repo;
+    return `git clone https://github.com/${slug}.git; Set-Location ${dir}; ${installCommand}; ${runCommand}`;
+  }
+  return `${installCommand}; ${runCommand}`;
+}
+
 async function detectInfrastructure(root: string): Promise<{ dockerfiles: string[]; ciWorkflows: string[] }> {
   const dockerfiles: string[] = [];
   for (const name of ['Dockerfile', 'docker-compose.yml', 'docker-compose.yaml', 'compose.yml', 'compose.yaml']) {
@@ -162,14 +351,16 @@ async function detectInfrastructure(root: string): Promise<{ dockerfiles: string
 async function scanRemoteGitHubOnly(owner: string, repo: string): Promise<ProjectMetadata> {
   const gh = await fetchGitHubMetadata(owner, repo);
   const branch = gh?.defaultBranch ?? 'main';
-  const [treePaths, pkgText, licenseText, envText, reqText, cargoText, goModText] = await Promise.all([
+  const [treePaths, pkgText, licenseText, envText, reqText, cargoText, goModText, authorRepos, gitHistory] = await Promise.all([
     fetchGitHubTree(owner, repo, branch),
     fetchGitHubRawFile(owner, repo, branch, 'package.json'),
     fetchGitHubRawFile(owner, repo, branch, 'LICENSE'),
     fetchGitHubRawFile(owner, repo, branch, '.env.example'),
     fetchGitHubRawFile(owner, repo, branch, 'requirements.txt'),
     fetchGitHubRawFile(owner, repo, branch, 'Cargo.toml'),
-    fetchGitHubRawFile(owner, repo, branch, 'go.mod')
+    fetchGitHubRawFile(owner, repo, branch, 'go.mod'),
+    fetchAuthorRepos(owner, repo),
+    fetchGitHubCommits(owner, repo, branch)
   ]);
 
   let pkg: Record<string, unknown> = {};
@@ -211,6 +402,16 @@ async function scanRemoteGitHubOnly(owner: string, repo: string): Promise<Projec
 
   const dockerfiles = treePaths.filter((p) => /^(Dockerfile|docker-compose\.ya?ml|compose\.ya?ml)$/i.test(p));
   const ciWorkflows = treePaths.filter((p) => p.startsWith('.github/workflows/') && /\.ya?ml$/i.test(p));
+  const logos = treePaths.filter((p) => /(logo|icon|brand).*\.(png|jpe?g|svg|webp)$/i.test(p)).slice(0, 8);
+  const banners = treePaths.filter((p) => /(banner|hero|cover|demo).*\.(png|jpe?g|svg|webp|gif)$/i.test(p)).slice(0, 8);
+
+  const modules: ArchitectureNode[] = treePaths
+    .filter((p) => /^(src|app|lib)\/.*\.(ts|tsx|js|py|go|rs)$/i.test(p))
+    .slice(0, 12)
+    .map((file) => {
+      const { role, group } = inferModuleRole(file, []);
+      return { id: sanitizeMermaidId(file), label: path.posix.basename(file), file, role, exports: [], imports: [], group };
+    });
 
   const title = typeof pkg.name === 'string' ? pkg.name : repo;
   const description = (typeof pkg.description === 'string' && pkg.description) ? pkg.description : (gh?.description ?? '');
@@ -229,10 +430,16 @@ async function scanRemoteGitHubOnly(owner: string, repo: string): Promise<Projec
     license: gh?.license || detectLicenseFromText(licenseText),
     installCommand,
     runCommand,
+    powershellInstall: buildPowerShellInstall(owner, repo, installCommand, runCommand, Boolean(pkg.bin)),
     envExample,
     dockerfiles,
     ciWorkflows,
     entryPoints: [],
+    modules,
+    edges: [],
+    assets: { logos, banners },
+    gitHistory,
+    authorRepos,
     folderTree: buildTreeFromPaths(treePaths),
     github: gh ?? undefined
   };
@@ -290,14 +497,17 @@ export async function scanRepository(options: ScanOptions = {}): Promise<Project
     .filter((line) => /^[A-Z][A-Z0-9_]*\s*=/.test(line))
     .map((line) => line.split('=')[0].trim());
 
-  const [{ dockerfiles, ciWorkflows }, folderLines, entryResults] = await Promise.all([
+  const [{ dockerfiles, ciWorkflows }, folderLines, entryResults, graph, assets, localGitHistory] = await Promise.all([
     detectInfrastructure(root),
     buildFolderTree(root),
     Promise.all(CANDIDATE_ENTRY_POINTS.map(async (rel) => {
       const full = path.join(root, rel);
       if (!(await exists(full))) return null;
       return summarizeSourceText(rel, await readText(full));
-    }))
+    })),
+    scanArchitectureGraph(root),
+    detectAssets(root),
+    readLocalGitHistory(root)
   ]);
 
   const entryPoints = entryResults.filter((item): item is EntryPointSummary => item !== null).slice(0, 5);
@@ -308,9 +518,16 @@ export async function scanRepository(options: ScanOptions = {}): Promise<Project
     ? `https://github.com/${parsedExplicit.owner}/${parsedExplicit.repo}`
     : git.remoteUrl;
 
-  const github = (options.includeGitHub !== false && owner && repo)
-    ? (await fetchGitHubMetadata(owner, repo)) ?? undefined
-    : undefined;
+  const [github, authorRepos] = (options.includeGitHub !== false && owner && repo)
+    ? await Promise.all([
+        fetchGitHubMetadata(owner, repo),
+        fetchAuthorRepos(owner, repo)
+      ])
+    : [null, []];
+
+  const gitHistory = localGitHistory.length
+    ? localGitHistory
+    : (github ? await fetchGitHubCommits(owner, repo, github.defaultBranch) : []);
 
   const title = typeof pkg.name === 'string' ? pkg.name : (repo || path.basename(root));
   const localDesc = typeof pkg.description === 'string' ? pkg.description : '';
@@ -331,11 +548,17 @@ export async function scanRepository(options: ScanOptions = {}): Promise<Project
     license: license !== 'Not specified' ? license : (github?.license || 'Not specified'),
     installCommand,
     runCommand,
+    powershellInstall: buildPowerShellInstall(owner, repo, installCommand, runCommand, Boolean(pkg.bin)),
     envExample,
     dockerfiles,
     ciWorkflows,
     entryPoints,
+    modules: graph.modules,
+    edges: graph.edges,
+    assets,
+    gitHistory,
+    authorRepos,
     folderTree: folderLines.join('\n'),
-    github
+    github: github ?? undefined
   };
 }

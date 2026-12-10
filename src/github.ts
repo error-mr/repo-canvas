@@ -1,5 +1,5 @@
 import { execa } from 'execa';
-import type { GitHubContributor, GitHubRepoInfo } from './types.js';
+import type { AuthorRepo, GitCommitSummary, GitHubContributor, GitHubRepoInfo } from './types.js';
 
 export function parseGitHubRepoInput(input: string): { owner: string; repo: string } | null {
   const trimmed = input.trim();
@@ -114,6 +114,50 @@ export async function fetchGitHubMetadata(owner: string, repo: string): Promise<
     syncedAt: new Date().toISOString(),
     source
   };
+}
+
+export async function fetchAuthorRepos(owner: string, excludeRepo = ''): Promise<AuthorRepo[]> {
+  if (!owner) return [];
+  const endpoint = `users/${encodeURIComponent(owner)}/repos?sort=updated&per_page=10`;
+  let raw = await fetchJsonWithGh(endpoint);
+  if (!Array.isArray(raw)) {
+    raw = await fetchJsonPublic(`https://api.github.com/${endpoint}`);
+  }
+  if (!Array.isArray(raw)) return [];
+
+  return (raw as Array<Record<string, unknown>>)
+    .filter((r) => typeof r.name === 'string' && !r.fork && r.name !== excludeRepo && r.name.toLowerCase() !== owner.toLowerCase())
+    .sort((a, b) => Number(b.stargazers_count ?? 0) - Number(a.stargazers_count ?? 0))
+    .slice(0, 6)
+    .map((r) => ({
+      name: String(r.name),
+      fullName: String(r.full_name ?? `${owner}/${String(r.name)}`),
+      url: typeof r.html_url === 'string' ? r.html_url : `https://github.com/${owner}/${String(r.name)}`,
+      description: typeof r.description === 'string' ? r.description : '',
+      language: typeof r.language === 'string' ? r.language : 'Code',
+      stars: Number(r.stargazers_count ?? 0)
+    }));
+}
+
+export async function fetchGitHubCommits(owner: string, repo: string, branch = 'main'): Promise<GitCommitSummary[]> {
+  if (!owner || !repo) return [];
+  const endpoint = `repos/${owner}/${repo}/commits?sha=${encodeURIComponent(branch)}&per_page=10`;
+  let raw = await fetchJsonWithGh(endpoint);
+  if (!Array.isArray(raw)) {
+    raw = await fetchJsonPublic(`https://api.github.com/${endpoint}`);
+  }
+  if (!Array.isArray(raw)) return [];
+
+  return (raw as Array<Record<string, unknown>>).map((item) => {
+    const commit = (item.commit ?? {}) as Record<string, unknown>;
+    const author = (commit.author ?? {}) as Record<string, unknown>;
+    const dateRaw = typeof author.date === 'string' ? author.date : '';
+    return {
+      sha: typeof item.sha === 'string' ? item.sha.slice(0, 7) : '',
+      date: dateRaw ? dateRaw.slice(0, 10) : '',
+      message: typeof commit.message === 'string' ? commit.message.split('\n')[0] : ''
+    };
+  }).filter((c) => Boolean(c.message));
 }
 
 export async function fetchGitHubTree(owner: string, repo: string, branch = 'main'): Promise<string[]> {
