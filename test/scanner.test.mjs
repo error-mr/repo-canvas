@@ -49,3 +49,20 @@ test('scanner detects Python metadata', async () => {
   assert.equal(metadata.packageManager, 'pip');
   assert.equal(metadata.installCommand, 'pip install -r requirements.txt');
 });
+
+test('scanner builds architecture modules and edges across root and subdirectories', async () => {
+  const root = await fixture({
+    'package.json': JSON.stringify({ name: 'multi-dir', scripts: { dev: 'tsx server.ts' } }),
+    'server.ts': "import { checkUrl } from './server/urlSafety.js';\nexport const port = 3000;\n",
+    'server/urlSafety.ts': 'export function checkUrl(u: string) { return u; }\n',
+    'src/App.tsx': "import { analyzeCode } from './engine/analyzer';\nexport function App() { return analyzeCode(); }\n",
+    'src/engine/analyzer.ts': 'export function analyzeCode() { return []; }\n'
+  });
+  const metadata = await scanRepository({ cwd: root });
+  const files = metadata.modules.map((m) => m.file);
+  assert.ok(files.includes('server.ts'));
+  assert.ok(files.includes('server/urlSafety.ts'));
+  assert.ok(files.includes('src/engine/analyzer.ts'));
+  assert.ok(metadata.edges.some((e) => e.from === 'server_ts' && e.to === 'server_urlSafety_ts'));
+  assert.ok(metadata.edges.some((e) => e.from === 'src_App_tsx' && e.to === 'src_engine_analyzer_ts'));
+});

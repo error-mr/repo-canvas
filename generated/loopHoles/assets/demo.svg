@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 440" width="860" height="440" role="img" aria-label="Animated terminal walkthrough for loopHole">
+  <style>
+    .bg { fill: #0f172a; }
+    .chrome { fill: #1e293b; }
+    .border { fill: none; stroke: #334155; stroke-width: 1.5; }
+    .title { fill: #94a3b8; font: 600 13px 'JetBrains Mono', ui-monospace, monospace; }
+    .mono { font: 400 13.5px 'JetBrains Mono', ui-monospace, monospace; }
+    .cmd { fill: #f1f5f9; }
+    .muted { fill: #94a3b8; }
+    .accent { fill: #60a5fa; }
+    .ok { fill: #4ade80; }
+    .step { opacity: 0; animation: appear 11s infinite; }
+    .s1 { animation-delay: 0s; }
+    .s2 { animation-delay: 1.4s; }
+    .s3 { animation-delay: 2.8s; }
+    .s4 { animation-delay: 4.3s; }
+    .s5 { animation-delay: 5.8s; }
+    .s6 { animation-delay: 7.4s; }
+    .cursor { fill: #60a5fa; animation: blink 1s step-end infinite; }
+    @keyframes appear {
+      0%, 7% { opacity: 0; }
+      10%, 94% { opacity: 1; }
+      97%, 100% { opacity: 0; }
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+  </style>
+
+  <rect x="2" y="2" width="856" height="436" rx="10" class="bg" />
+  <path d="M2 12 C2 6 6 2 12 2 L848 2 C854 2 858 6 858 12 L858 40 L2 40 Z" class="chrome" />
+  <rect x="2" y="2" width="856" height="436" rx="10" class="border" />
+
+  <circle cx="24" cy="21" r="6" fill="#ef4444" />
+  <circle cx="44" cy="21" r="6" fill="#f59e0b" />
+  <circle cx="64" cy="21" r="6" fill="#22c55e" />
+  <text x="430" y="25" text-anchor="middle" class="title">loopHole — quick start walkthrough</text>
+
+  <rect x="20" y="52" width="42" height="42" rx="8" fill="#1e293b" stroke="#3b82f6" stroke-width="2" />
+       <text x="41" y="79" text-anchor="middle" fill="#f1f5f9" font-family="'JetBrains Mono', monospace" font-size="16" font-weight="700">LO</text>
+  <text x="76" y="70" fill="#f1f5f9" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="18" font-weight="700">loopHole</text>
+  <text x="76" y="90" class="mono muted">error-mr/loopHoles · TypeScript · npm</text>
+
+  <g class="mono">
+    <g class="step s1">
+      <text x="24" y="132" class="accent">$</text>
+      <text x="42" y="132" class="cmd">npm install</text>
+      <text x="24" y="156" class="muted">│  19 dependencies detected</text>
+    </g>
+
+    <g class="step s2">
+      <text x="24" y="192" class="accent">$</text>
+      <text x="42" y="192" class="cmd">npm run dev</text>
+    </g>
+
+    <g class="step s3">
+      <text x="24" y="226" class="ok">✓</text>
+      <text x="42" y="226" class="cmd">Repository scanned · README + clickable Mermaid ready</text>
+    </g>
+
+    <g class="step s4">
+      <text x="24" y="260" class="ok">✓</text>
+      <text x="42" y="260" class="cmd">blader/humanizer pass applied (zero API keys needed)</text>
+    </g>
+
+    <g class="step s5">
+      <text x="24" y="294" class="accent">PS&gt;</text>
+      <text x="58" y="294" class="muted" font-size="11.5">git clone https://github.com/error-mr/loopHoles.git; Set-Location loopHoles; npm install; npm run dev</text>
+    </g>
+
+    <g class="step s6">
+      <text x="24" y="340" class="ok">Ready.</text>
+      <text x="84" y="340" class="muted">Explore error-mr/loopHoles or run npx repo-canvas</text>
+      <text x="24" y="384" class="accent">$</text>
+      <rect x="42" y="371" width="9" height="16" class="cursor" />
+    </g>
+  </g>
+</svg>

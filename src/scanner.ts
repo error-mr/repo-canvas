@@ -153,22 +153,31 @@ function summarizeSourceText(file: string, content: string): EntryPointSummary |
 
 function inferModuleRole(file: string, exports: string[]): { role: string; group: ArchitectureNode['group'] } {
   const lower = file.toLowerCase();
-  if (lower.includes('server')) return { role: 'HTTP server & API endpoints', group: 'ui' };
-  if (lower.includes('index.html') || lower.includes('public/')) return { role: 'Interactive Web Studio UI', group: 'ui' };
-  if (lower.includes('index') || lower.includes('main')) return { role: 'CLI / application entrypoint', group: 'entry' };
-  if (lower.includes('prompt')) return { role: 'Interactive terminal wizard', group: 'entry' };
-  if (lower.includes('scan')) return { role: 'Local codebase & manifest scanner', group: 'core' };
-  if (lower.includes('github')) return { role: 'Simultaneous GitHub API & gh CLI sync', group: 'infra' };
+  const base = path.posix.basename(lower);
+  if (/^(server|app)\.(ts|js|mjs)$/.test(base)) return { role: 'HTTP server & API entrypoint', group: 'entry' };
+  if (lower.includes('server/')) return { role: 'Server helper & validation', group: 'infra' };
+  if (lower.includes('index.html') || lower.includes('public/')) return { role: 'Web frontend entrypoint', group: 'ui' };
+  if (/^(index|main)\.(ts|tsx|js|jsx|mjs|py|go|rs)$/.test(base)) return { role: 'Application entrypoint', group: 'entry' };
+  if (base === 'app.tsx' || base === 'app.jsx') return { role: 'Root application workspace', group: 'entry' };
+  if (base.startsWith('prompt')) return { role: 'Interactive terminal wizard', group: 'entry' };
+  if (base.startsWith('scan')) return { role: 'Repository & manifest scanner', group: 'core' };
+  if (base.startsWith('github')) return { role: 'GitHub API & gh CLI sync', group: 'infra' };
   if (lower.includes('humaniz')) return { role: 'blader/humanizer anti-AI prose filter', group: 'core' };
-  if (lower.includes('generat')) return { role: 'Markdown, badge & diagram generator', group: 'core' };
-  if (lower.includes('ai') || lower.includes('agent')) return { role: 'Zero-key coding agent orchestrator', group: 'infra' };
-  if (lower.includes('handoff')) return { role: 'IDE handoff prompt builder', group: 'infra' };
-  if (lower.includes('output')) return { role: 'Safe README file writer', group: 'core' };
-  if (lower.includes('asset') || lower.includes('demo') || lower.includes('logo')) return { role: 'SVG logo & animated demo generator', group: 'core' };
-  if (lower.includes('doc')) return { role: 'Companion docs & completeness audit', group: 'core' };
-  if (lower.includes('type')) return { role: 'Shared TypeScript interfaces', group: 'core' };
+  if (base.startsWith('generat')) return { role: 'Markdown, badge & diagram generator', group: 'core' };
+  if (/^ai\.(ts|js|mjs)$/.test(base)) return { role: 'Zero-key coding agent orchestrator', group: 'infra' };
+  if (base.startsWith('handoff')) return { role: 'IDE handoff prompt builder', group: 'infra' };
+  if (/^output\.(ts|js|mjs)$/.test(base)) return { role: 'Safe README file writer', group: 'core' };
+  if (/^assets?\.(ts|js|mjs)$/.test(base)) return { role: 'SVG logo & animated demo generator', group: 'core' };
+  if (/^docs?\.(ts|js|mjs)$/.test(base)) return { role: 'Companion docs & completeness audit', group: 'core' };
+  if (/^types?\.(ts|d\.ts)$/.test(base)) return { role: 'Shared TypeScript interfaces', group: 'core' };
+  if (lower.includes('components/')) {
+    return {
+      role: exports.length ? `UI component (${exports.slice(0, 2).join(', ')})` : 'UI component',
+      group: 'ui'
+    };
+  }
   return {
-    role: exports.length ? `Module exporting ${exports.slice(0, 3).join(', ')}` : 'Project module',
+    role: exports.length ? `Exports ${exports.slice(0, 3).join(', ')}` : 'Project module',
     group: 'core'
   };
 }
@@ -182,13 +191,26 @@ async function scanArchitectureGraph(root: string): Promise<{ modules: Architect
   const edges: ArchitectureEdge[] = [];
   const candidateFiles: string[] = [];
 
-  for (const dir of ['src', 'app', 'lib']) {
+  for (const rootCandidate of ['server.ts', 'server.js', 'index.ts', 'index.js', 'main.py', 'main.go']) {
+    if (await exists(path.join(root, rootCandidate))) {
+      candidateFiles.push(rootCandidate);
+    }
+  }
+
+  for (const dir of ['src', 'server', 'app', 'lib']) {
     const fullDir = path.join(root, dir);
     try {
       const items = await fs.readdir(fullDir, { withFileTypes: true });
       for (const item of items) {
-        if (item.isFile() && /\.(ts|tsx|js|jsx|mjs|py|go|rs)$/i.test(item.name)) {
+        if (item.isFile() && /\.(ts|tsx|js|jsx|mjs|py|go|rs)$/i.test(item.name) && !/\.test\./i.test(item.name)) {
           candidateFiles.push(`${dir}/${item.name}`);
+        } else if (item.isDirectory() && !item.name.startsWith('.')) {
+          const subItems = await fs.readdir(path.join(fullDir, item.name), { withFileTypes: true });
+          for (const sub of subItems) {
+            if (sub.isFile() && /\.(ts|tsx|js|jsx|mjs|py|go|rs)$/i.test(sub.name) && !/\.test\./i.test(sub.name)) {
+              candidateFiles.push(`${dir}/${item.name}/${sub.name}`);
+            }
+          }
         }
       }
     } catch { /* dir missing */ }
@@ -196,21 +218,12 @@ async function scanArchitectureGraph(root: string): Promise<{ modules: Architect
 
   if (await exists(path.join(root, 'public/index.html'))) {
     candidateFiles.push('public/index.html');
-  }
-
-  if (!candidateFiles.length) {
-    try {
-      const rootItems = await fs.readdir(root, { withFileTypes: true });
-      for (const item of rootItems) {
-        if (item.isFile() && /\.(ts|js|py|go|rs)$/i.test(item.name)) {
-          candidateFiles.push(item.name);
-        }
-      }
-    } catch { /* ignore */ }
+  } else if (await exists(path.join(root, 'index.html'))) {
+    candidateFiles.push('index.html');
   }
 
   const fileContents = new Map<string, string>();
-  await Promise.all(candidateFiles.slice(0, 18).map(async (rel) => {
+  await Promise.all(candidateFiles.slice(0, 45).map(async (rel) => {
     fileContents.set(rel, await readText(path.join(root, rel)));
   }));
 
@@ -225,7 +238,7 @@ async function scanArchitectureGraph(root: string): Promise<{ modules: Architect
     const importsList: string[] = [];
 
     for (const line of content.split(/\r?\n/)) {
-      const expMatch = line.match(/export\s+(?:async\s+)?(?:function|class|const|interface|type)\s+([A-Za-z0-9_]+)/);
+      const expMatch = line.match(/export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|interface|type)\s+([A-Za-z0-9_]+)/);
       if (expMatch && !exportsList.includes(expMatch[1])) exportsList.push(expMatch[1]);
 
       const impMatch = line.match(/from\s+['"](\.[^'"]+)['"]/);

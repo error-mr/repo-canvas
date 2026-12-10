@@ -55,7 +55,7 @@ export function generateDemoSvg(
     slug,
     metadata.language,
     metadata.packageManager,
-    metadata.license
+    metadata.license && metadata.license !== 'Not specified' ? metadata.license : ''
   ].filter(Boolean).join(' · ');
 
   const infraParts: string[] = [];
@@ -133,7 +133,7 @@ export function generateDemoSvg(
 
     <g class="step s5">
       <text x="24" y="294" class="accent">PS&gt;</text>
-      <text x="58" y="294" class="muted">${escapeXml((metadata.powershellInstall || metadata.runCommand).slice(0, 72))}</text>
+      <text x="58" y="294" class="muted" font-size="11.5">${escapeXml((metadata.powershellInstall || metadata.runCommand).slice(0, 106))}</text>
     </g>
 
     <g class="step s6">

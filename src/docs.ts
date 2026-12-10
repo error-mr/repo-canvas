@@ -28,7 +28,21 @@ export function buildClickableMermaid(metadata: RepositoryMetadata): string {
   }
 
   const lines: string[] = ['```mermaid', 'flowchart TB'];
-  const selected = modules.slice(0, 12);
+  let selected = modules;
+  if (modules.length > 12) {
+    const degree = new Map<string, number>();
+    for (const edge of edges) {
+      degree.set(edge.from, (degree.get(edge.from) ?? 0) + 1);
+      degree.set(edge.to, (degree.get(edge.to) ?? 0) + 1);
+    }
+    const ranked = [...modules].sort((a, b) => {
+      const aScore = (degree.get(a.id) ?? 0) * 3 + (a.group === 'entry' ? 6 : a.group === 'infra' ? 3 : 0);
+      const bScore = (degree.get(b.id) ?? 0) * 3 + (b.group === 'entry' ? 6 : b.group === 'infra' ? 3 : 0);
+      return bScore - aScore;
+    });
+    const topIds = new Set(ranked.slice(0, 12).map((m) => m.id));
+    selected = modules.filter((m) => topIds.has(m.id));
+  }
   const selectedIds = new Set(selected.map((m) => m.id));
 
   for (const mod of selected) {
