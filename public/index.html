@@ -437,6 +437,90 @@
     .svg-frame svg, .svg-frame img { max-width: 100%; height: auto; display: block; }
 
     details.plain-fold summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text); padding: 4px 0; }
+
+    /* Repo Study Card & Interactive Card Wizard */
+    .study-banner {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+      align-items: center;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    @media (max-width: 900px) { .study-banner { grid-template-columns: 1fr; } }
+
+    .study-traits {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .study-trait {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+    .study-trait strong { display: block; color: var(--text); margin-bottom: 2px; }
+
+    .wizard-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+    }
+    .code-clue {
+      background: var(--surface);
+      border-left: 3px solid var(--accent);
+      padding: 10px 12px;
+      border-radius: 0 6px 6px 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .wizard-options {
+      display: grid;
+      gap: 8px;
+    }
+    .wizard-opt {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      text-align: left;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 150ms var(--ease), background 150ms var(--ease);
+    }
+    .wizard-opt:hover { border-color: #60a5fa; }
+    .wizard-opt.selected {
+      border-color: var(--accent);
+      background: rgba(37, 99, 235, 0.14);
+    }
+    .style-pitch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .style-pitch-card {
+      text-align: left;
+      padding: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .style-pitch-card.selected {
+      border-color: var(--accent);
+      background: rgba(37, 99, 235, 0.12);
+    }
   </style>
 </head>
 <body>
@@ -447,7 +531,8 @@
     </a>
 
     <nav class="topnav" aria-label="Workspace sections">
-      <button type="button" class="active" data-nav="markdown">Workspace</button>
+      <button type="button" class="active" data-nav="study">Code Study</button>
+      <button type="button" data-nav="markdown">Workspace</button>
       <button type="button" data-nav="architecture">Architecture</button>
       <button type="button" data-nav="docs">Docs &amp; Audit</button>
       <button type="button" data-nav="agents">Free Agents</button>
@@ -465,6 +550,22 @@
       </div>
       <div id="statusMsg" class="status-line"></div>
     </div>
+
+    <!-- Repo Study Card -->
+    <section id="repoStudyCard" class="study-banner reveal is-visible" aria-label="Repo Study Card">
+      <div class="stack-sm">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <h2 id="studyTopicTitle" style="font-size:16px;">Studying repository patterns...</h2>
+          <span id="studyScoreLabel" class="mono muted-note tabular"></span>
+        </div>
+        <p id="studyTopicSummary" class="muted-note">Inspecting custom engines, zero-dependency modules, security rules, and UX flows.</p>
+        <div id="studyTraitsGrid" class="study-traits"></div>
+      </div>
+      <div class="stack-sm" style="align-items:flex-end;">
+        <button id="openStudyWizardBtn" type="button" class="btn btn-primary btn-sm">Start Interactive Study Interview</button>
+        <button id="saveProfileBtn" type="button" class="btn btn-sm">Save .repo-canvas.json</button>
+      </div>
+    </section>
 
     <div class="grid">
       <!-- Left Rail -->
@@ -539,6 +640,9 @@
             </select>
           </div>
           <div>
+            <label class="check-row"><input id="compareDiff" type="checkbox" checked /> What Makes This Different table</label>
+            <label class="check-row"><input id="designDecisions" type="checkbox" checked /> Design Decisions &amp; Trade-offs</label>
+            <label class="check-row"><input id="underTheHood" type="checkbox" checked /> Under the Hood module spotlight</label>
             <label class="check-row"><input id="humanize" type="checkbox" checked /> Apply blader/humanizer prose pass</label>
             <label class="check-row"><input id="architectureDiagram" type="checkbox" checked /> Clickable Mermaid architecture</label>
             <label class="check-row"><input id="powershell" type="checkbox" checked /> Windows PowerShell install block</label>
@@ -575,6 +679,7 @@
       <section class="panel reveal is-visible">
         <div class="toolbar">
           <div class="segmented" role="tablist" aria-label="Workspace views">
+            <button type="button" data-tab="study">Code Study Interview</button>
             <button type="button" class="active" data-tab="markdown">Markdown</button>
             <button type="button" data-tab="preview">Preview</button>
             <button type="button" data-tab="architecture">Architecture</button>
@@ -589,6 +694,41 @@
             <button id="copyBtn" type="button" class="btn btn-sm">Copy Markdown</button>
             <button id="saveGenBtn" type="button" class="btn btn-sm">Save README.generated.md</button>
             <button id="overwriteBtn" type="button" class="btn btn-sm">Write README.md</button>
+          </div>
+        </div>
+
+        <!-- Tab 0: Step-by-Step Interactive Code-Study Card Wizard -->
+        <div id="viewStudy" class="stack-md" hidden>
+          <div class="actions-row" style="justify-content:space-between;">
+            <div>
+              <h2 style="font-size:16px;">Interactive Code-Study Interview</h2>
+              <p class="muted-note">Tailored from your code patterns. Answer the 5 core cards or toggle Deep Dive (12 cards) to shape your README.</p>
+            </div>
+            <div class="actions-row">
+              <label class="check-row" style="font-size:12px;">
+                <input id="deepModeToggle" type="checkbox" /> Include Deep-Dive Cards (12 total)
+              </label>
+            </div>
+          </div>
+
+          <div id="wizardCardWrap" class="wizard-card stack-md"></div>
+
+          <div class="actions-row" style="justify-content:space-between;">
+            <div class="actions-row">
+              <button id="wizardPrevBtn" type="button" class="btn btn-sm">Previous Card</button>
+              <button id="wizardNextBtn" type="button" class="btn btn-sm btn-primary">Next Card</button>
+            </div>
+            <div class="actions-row">
+              <span id="wizardProgressLabel" class="muted-note tabular">Card 1 of 5</span>
+              <button id="applyWizardBtn" type="button" class="btn btn-sm">Apply &amp; Preview README</button>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="stack-sm">
+            <div class="section-title">Matched Style Preview Cards (from Code Study)</div>
+            <div id="stylePitchGrid" class="style-pitch-grid"></div>
           </div>
         </div>
 
@@ -740,6 +880,10 @@
 
   <script>
     let currentMetadata = null;
+    let currentStudy = null;
+    let currentQuestions = [];
+    let adaptiveAnswers = {};
+    let wizardIndex = 0;
     let currentMarkdown = '';
     let currentHumanizeChanges = [];
     let currentGithubCommands = [];
@@ -829,6 +973,7 @@
 
     function switchTab(tab) {
       activeTab = tab;
+      el('viewStudy').hidden = tab !== 'study';
       el('viewMarkdown').hidden = tab !== 'markdown';
       el('viewPreview').hidden = tab !== 'preview';
       el('viewArchitecture').hidden = tab !== 'architecture';
@@ -1010,6 +1155,131 @@
       el('docPreviewOut').textContent = currentDocs[activeDocKey] || '';
     }
 
+    function renderStudyCard() {
+      if (!currentStudy) return;
+      el('studyTopicTitle').textContent = currentStudy.topic || 'Repository Study';
+      el('studyScoreLabel').textContent =
+        'Creativity ' + (currentStudy.creativityScore || 70) + '/100 · Style pitch: ' + (currentStudy.recommendedStyle || 'Visual Hero');
+      el('studyTopicSummary').textContent = currentStudy.topicSummary || '';
+
+      const items = [
+        ...currentStudy.creativityTraits.slice(0, 2).map((t) => ({ k: 'Creative Signal', v: t })),
+        ...(currentStudy.zeroDepModules.length
+          ? [{ k: 'Built-From-Scratch (' + currentStudy.zeroDepModules.length + ')', v: currentStudy.zeroDepModules.slice(0, 3).map((m) => m.file).join(', ') }]
+          : []),
+        { k: 'Tests & Voice', v: (currentStudy.testSummary || '') + ' · ' + (currentStudy.recommendedVoice || 'Direct builder voice') }
+      ];
+
+      el('studyTraitsGrid').innerHTML = items.map((item) =>
+        '<div class="study-trait"><strong>' + escapeHtml(item.k) + '</strong><span class="muted-note">' + escapeHtml(item.v) + '</span></div>'
+      ).join('');
+    }
+
+    function getVisibleQuestions() {
+      const deep = el('deepModeToggle').checked;
+      return currentQuestions.filter((q) => deep || q.tier === 'core');
+    }
+
+    function renderStylePitches() {
+      const pitches = (currentStudy && currentStudy.stylePitches) || [];
+      const activeStyle = adaptiveAnswers.stylePreset || (currentStudy && currentStudy.recommendedStyle) || 'Visual Hero';
+      el('stylePitchGrid').innerHTML = pitches.map((p) => {
+        const selected = activeStyle === p.id;
+        return '<button type="button" class="style-pitch-card' + (selected ? ' selected' : '') + '" data-style-id="' + escapeHtml(p.id) + '">' +
+          '<strong style="display:block;font-size:13px;">' + escapeHtml(p.label) + '</strong>' +
+          '<div class="muted-note" style="margin-top:4px;">' + escapeHtml(p.reason) + '</div>' +
+          '<div class="mono muted-note" style="margin-top:6px;">' + escapeHtml(p.previewSummary) + '</div>' +
+        '</button>';
+      }).join('');
+
+      el('stylePitchGrid').querySelectorAll('[data-style-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          adaptiveAnswers.stylePreset = btn.dataset.styleId;
+          const match = pitches.find((x) => x.id === btn.dataset.styleId);
+          if (match && match.recommendedTheme) el('theme').value = match.recommendedTheme;
+          renderStylePitches();
+          renderWizardCard();
+          generate();
+        });
+      });
+    }
+
+    function renderWizardCard() {
+      const list = getVisibleQuestions();
+      const wrap = el('wizardCardWrap');
+      if (!list.length) {
+        wrap.innerHTML = '<p class="muted-note">Scan a repository to generate tailored code-study questions.</p>';
+        return;
+      }
+      if (wizardIndex >= list.length) wizardIndex = list.length - 1;
+      if (wizardIndex < 0) wizardIndex = 0;
+
+      const q = list[wizardIndex];
+      const val = adaptiveAnswers[q.id] !== undefined ? adaptiveAnswers[q.id] : q.defaultValue;
+      el('wizardProgressLabel').textContent = 'Card ' + (wizardIndex + 1) + ' of ' + list.length + ' (' + (q.tier === 'deep' ? 'Deep Dive' : 'Core') + ')';
+
+      let inputHtml = '';
+      if (q.kind === 'text') {
+        inputHtml = '<textarea id="wizardTextInput" placeholder="Write your answer in your own words...">' + escapeHtml(String(val || '')) + '</textarea>';
+      } else if (q.options && q.options.length) {
+        const chosenSet = new Set(Array.isArray(val) ? val : [String(val)]);
+        inputHtml = '<div class="wizard-options">' +
+          q.options.map((opt) => {
+            const sel = chosenSet.has(opt.value);
+            return '<button type="button" class="wizard-opt' + (sel ? ' selected' : '') + '" data-opt-val="' + escapeHtml(opt.value) + '">' +
+              '<span class="mono">' + (q.kind === 'multi' ? (sel ? '[x]' : '[ ]') : (sel ? '(o)' : '( )')) + '</span>' +
+              '<span><strong>' + escapeHtml(opt.label) + '</strong>' +
+              (opt.hint ? '<div class="muted-note">' + escapeHtml(opt.hint) + '</div>' : '') + '</span>' +
+            '</button>';
+          }).join('') +
+        '</div>';
+      }
+
+      wrap.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+          '<span class="mono muted-note">' + escapeHtml(q.category.toUpperCase()) + '</span>' +
+          (q.clueFile ? '<span class="mono muted-note">Clue file: ' + escapeHtml(q.clueFile) + '</span>' : '') +
+        '</div>' +
+        '<h3 style="font-size:16px;">' + escapeHtml(q.question) + '</h3>' +
+        '<div class="code-clue">Code study clue: ' + escapeHtml(q.codeClue) + '</div>' +
+        inputHtml;
+
+      const textNode = el('wizardTextInput');
+      if (textNode) {
+        textNode.addEventListener('input', () => {
+          adaptiveAnswers[q.id] = textNode.value;
+          if (q.id === 'motivation') el('motivation').value = textNode.value;
+          if (q.id === 'keyDecision') el('keyDecision').value = textNode.value;
+          if (q.id === 'caveats') el('caveats').value = textNode.value;
+          generate();
+        });
+      }
+
+      wrap.querySelectorAll('[data-opt-val]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const picked = btn.dataset.optVal;
+          if (q.kind === 'multi') {
+            const cur = Array.isArray(adaptiveAnswers[q.id]) ? [...adaptiveAnswers[q.id]] : (Array.isArray(q.defaultValue) ? [...q.defaultValue] : []);
+            const idx = cur.indexOf(picked);
+            if (idx >= 0) cur.splice(idx, 1);
+            else cur.push(picked);
+            adaptiveAnswers[q.id] = cur;
+          } else {
+            adaptiveAnswers[q.id] = picked;
+            if (q.id === 'stylePreset' && currentStudy) {
+              const m = (currentStudy.stylePitches || []).find((p) => p.id === picked);
+              if (m && m.recommendedTheme) el('theme').value = m.recommendedTheme;
+              renderStylePitches();
+            }
+          }
+          renderWizardCard();
+          generate();
+        });
+      });
+
+      renderStylePitches();
+    }
+
     function updateViews() {
       el('markdownOut').textContent = currentMarkdown;
       el('previewOut').innerHTML = renderMarkdownPreview(currentMarkdown);
@@ -1017,6 +1287,8 @@
       const words = currentMarkdown.trim() ? currentMarkdown.trim().split(/\s+/).length : 0;
       el('metricsLabel').textContent = lines + ' lines · ' + words + ' words · ' + currentHumanizeChanges.length + ' humanized';
       renderMetaStrip();
+      renderStudyCard();
+      renderWizardCard();
       renderArchitecture();
       renderAuditTable();
       renderHumanizerTable();
@@ -1044,6 +1316,19 @@
           keyDecision: el('keyDecision').value,
           caveats: el('caveats').value
         },
+        uniqueness: {
+          stylePreset: adaptiveAnswers.stylePreset || (currentStudy && currentStudy.recommendedStyle) || 'Visual Hero',
+          voice: adaptiveAnswers.voice || 'Direct builder voice',
+          topHighlight: typeof adaptiveAnswers.topHighlight === 'string' ? adaptiveAnswers.topHighlight : '',
+          spotlightModules: Array.isArray(adaptiveAnswers.spotlightModules) ? adaptiveAnswers.spotlightModules : [],
+          customDifferentiators: Array.isArray(adaptiveAnswers.customDifferentiators) ? adaptiveAnswers.customDifferentiators : [],
+          includeComparisonTable: el('compareDiff').checked,
+          includeDesignDecisions: el('designDecisions').checked,
+          includeUnderTheHood: el('underTheHood').checked,
+          includeRealDiffs: adaptiveAnswers.includeRealDiffs !== 'no',
+          audienceNote: typeof adaptiveAnswers.audienceNote === 'string' ? adaptiveAnswers.audienceNote : ''
+        },
+        adaptiveResponses: adaptiveAnswers,
         theme: el('theme').value,
         humanize: el('humanize').checked,
         architectureDiagram: el('architectureDiagram').checked,
@@ -1121,14 +1406,29 @@
 
     async function scan(mode = 'merge') {
       const repo = el('githubInput').value.trim();
-      setStatus(mode === 'remote' ? 'Scanning GitHub repository...' : 'Scanning local workspace and GitHub...');
+      setStatus(mode === 'remote' ? 'Scanning GitHub repository...' : 'Studying repository code and GitHub...');
       const params = new URLSearchParams({ mode });
       if (repo) params.set('repo', repo);
       const res = await fetch('/api/scan?' + params.toString());
       const data = await res.json();
+      currentStudy = data.study || (data.metadata && data.metadata.study) || null;
+      currentQuestions = data.adaptiveQuestions || [];
+      adaptiveAnswers = {};
+      if (data.savedProfile && data.savedProfile.answers) {
+        const sa = data.savedProfile.answers;
+        if (sa.adaptiveResponses) adaptiveAnswers = { ...sa.adaptiveResponses };
+        if (sa.thoughts) {
+          el('motivation').value = sa.thoughts.motivation || '';
+          el('keyDecision').value = sa.thoughts.keyDecision || '';
+          el('caveats').value = sa.thoughts.caveats || '';
+        }
+      }
+      currentQuestions.forEach((q) => {
+        if (adaptiveAnswers[q.id] === undefined) adaptiveAnswers[q.id] = q.defaultValue;
+      });
       hydrateInputs(data.metadata);
       await Promise.all([generate(), refreshDocs()]);
-      setStatus(data.metadata.github ? 'Synced local + GitHub metadata.' : 'Local workspace scanned.', 'ok');
+      setStatus(data.metadata.github ? 'Code study complete & synced with GitHub.' : 'Code study & local scan complete.', 'ok');
     }
 
     async function generate() {
@@ -1304,11 +1604,55 @@
       el('humanizeSandboxOut').textContent = (data.markdown || '') + summary;
     });
 
+    el('openStudyWizardBtn').addEventListener('click', () => {
+      switchTab('study');
+      el('viewStudy').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    el('saveProfileBtn').addEventListener('click', async () => {
+      const res = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(getPayload())
+      });
+      const data = await res.json();
+      if (res.ok) setStatus('Saved interview profile to ' + data.path, 'ok');
+      else setStatus(data.error || 'Could not save profile.', 'warn');
+    });
+
+    el('deepModeToggle').addEventListener('change', () => {
+      wizardIndex = 0;
+      renderWizardCard();
+    });
+
+    el('wizardPrevBtn').addEventListener('click', () => {
+      if (wizardIndex > 0) {
+        wizardIndex--;
+        renderWizardCard();
+      }
+    });
+
+    el('wizardNextBtn').addEventListener('click', () => {
+      const maxIdx = Math.max(0, getVisibleQuestions().length - 1);
+      if (wizardIndex < maxIdx) {
+        wizardIndex++;
+        renderWizardCard();
+      } else {
+        switchTab('preview');
+      }
+    });
+
+    el('applyWizardBtn').addEventListener('click', async () => {
+      await generate();
+      switchTab('preview');
+    });
+
     el('logoSelect').addEventListener('change', () => { generate(); refreshDocs(); });
 
     for (const id of [
       'title', 'tagline', 'description', 'motivation', 'keyDecision', 'caveats',
-      'theme', 'humanize', 'architectureDiagram', 'powershell', 'badges',
+      'theme', 'compareDiff', 'designDecisions', 'underTheHood',
+      'humanize', 'architectureDiagram', 'powershell', 'badges',
       'directoryTree', 'collapsible', 'contributors', 'authorRepos', 'demoSvg',
       'owner', 'repo', 'language', 'license', 'installCommand', 'runCommand', 'powershellInstall'
     ]) {

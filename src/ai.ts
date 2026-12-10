@@ -134,13 +134,48 @@ export function buildAgentPrompt(
       ].filter(Boolean).join('\n')
     : '';
 
+  const study = metadata.study;
+  const studyBlock = study
+    ? [
+        `Code-pattern & creativity dossier:`,
+        `- Detected topic: ${study.topic} (${study.topicSummary})`,
+        `- Creativity traits: ${study.creativityTraits.join('; ')}`,
+        study.zeroDepModules.length
+          ? `- Custom zero-dep modules: ${study.zeroDepModules.map((m) => `${m.file} (${m.reason})`).join('; ')}`
+          : '',
+        study.unconventionalChoices.length
+          ? `- Deliberate technical choices: ${study.unconventionalChoices.join('; ')}`
+          : '',
+        study.patterns.length
+          ? `- Code patterns studied: ${study.patterns.map((p) => `${p.title} [${p.file}]: ${p.whyUnique}`).join('; ')}`
+          : '',
+        `- Recommended style & voice: ${answers.uniqueness?.stylePreset ?? study.recommendedStyle} / ${answers.uniqueness?.voice ?? study.recommendedVoice}`
+      ].filter(Boolean).join('\n')
+    : '';
+
+  const uniquenessBlock = answers.uniqueness
+    ? [
+        'Creator interview choices:',
+        answers.uniqueness.topHighlight ? `- Lead highlight: ${answers.uniqueness.topHighlight}` : '',
+        answers.uniqueness.spotlightModules?.length
+          ? `- Spotlight modules: ${answers.uniqueness.spotlightModules.join(', ')}`
+          : '',
+        answers.uniqueness.customDifferentiators?.length
+          ? `- Differentiators: ${answers.uniqueness.customDifferentiators.join('; ')}`
+          : '',
+        answers.uniqueness.audienceNote ? `- Target audience: ${answers.uniqueness.audienceNote}` : ''
+      ].filter(Boolean).join('\n')
+    : '';
+
   return [
     'Refine the following README.md draft so it reads like a human developer wrote it for fellow engineers.',
-    'Preserve the Markdown structure, badges, commands, and GitHub links, and return Markdown only with no extra commentary.',
+    'Preserve the Markdown structure, badges, commands, comparison tables, Under the Hood links, and GitHub URLs, and return Markdown only with no extra commentary.',
     '',
     HUMANIZER_AGENT_RULES,
     '',
     thoughtsBlock ? `Creator's own notes (keep this authentic voice):\n${thoughtsBlock}\n` : '',
+    studyBlock ? `${studyBlock}\n` : '',
+    uniquenessBlock ? `${uniquenessBlock}\n` : '',
     `Repository context:\n- Name: ${metadata.owner && metadata.repo ? `${metadata.owner}/${metadata.repo}` : metadata.title}\n- Language: ${metadata.language} (${metadata.packageManager})\n- Entry points: ${metadata.entryPoints.map((e) => `${e.file} (${e.summary})`).join('; ') || 'none detected'}\n- CI/Docker: ${[...metadata.ciWorkflows, ...metadata.dockerfiles].join(', ') || 'none detected'}`,
     '',
     'Draft README:',

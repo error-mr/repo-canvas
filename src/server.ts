@@ -14,7 +14,9 @@ import {
 import { generateREADMEWithReport } from './generator.js';
 import { createHandoffPrompt } from './handoff.js';
 import { humanizeMarkdown } from './humanizer.js';
+import { loadRepoProfile, PROFILE_FILENAME, saveRepoProfile } from './profile.js';
 import { scanRepository } from './scanner.js';
+import { buildAdaptiveStudyQuestions } from './study.js';
 import type { AgentId, HandoffIde, PromptAnswers, RepositoryMetadata, Theme } from './types.js';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -93,7 +95,10 @@ function normalizeMetadata(input: unknown, fallback: RepositoryMetadata): Reposi
     folderTree: str('folderTree', fallback.folderTree),
     github: (typeof obj.github === 'object' && obj.github !== null)
       ? (obj.github as RepositoryMetadata['github'])
-      : fallback.github
+      : fallback.github,
+    study: (typeof obj.study === 'object' && obj.study !== null)
+      ? (obj.study as RepositoryMetadata['study'])
+      : fallback.study
   };
 }
 
@@ -104,6 +109,9 @@ function normalizeAnswers(input: unknown, metadata: RepositoryMetadata): PromptA
   const thoughtsObj = (typeof obj.thoughts === 'object' && obj.thoughts !== null
     ? obj.thoughts
     : {}) as Record<string, unknown>;
+  const uniqObj = (typeof obj.uniqueness === 'object' && obj.uniqueness !== null
+    ? obj.uniqueness
+    : undefined) as Record<string, unknown> | undefined;
 
   return {
     title: typeof obj.title === 'string' ? obj.title : metadata.title,
@@ -114,6 +122,21 @@ function normalizeAnswers(input: unknown, metadata: RepositoryMetadata): PromptA
       keyDecision: typeof thoughtsObj.keyDecision === 'string' ? thoughtsObj.keyDecision : '',
       caveats: typeof thoughtsObj.caveats === 'string' ? thoughtsObj.caveats : ''
     },
+    uniqueness: uniqObj ? {
+      stylePreset: typeof uniqObj.stylePreset === 'string' ? (uniqObj.stylePreset as PromptAnswers['uniqueness'] extends infer U ? U extends { stylePreset?: infer S } ? S : never : never) : undefined,
+      voice: typeof uniqObj.voice === 'string' ? (uniqObj.voice as NonNullable<PromptAnswers['uniqueness']>['voice']) : undefined,
+      topHighlight: typeof uniqObj.topHighlight === 'string' ? uniqObj.topHighlight : undefined,
+      spotlightModules: Array.isArray(uniqObj.spotlightModules) ? uniqObj.spotlightModules.map(String) : undefined,
+      customDifferentiators: Array.isArray(uniqObj.customDifferentiators) ? uniqObj.customDifferentiators.map(String) : undefined,
+      includeComparisonTable: typeof uniqObj.includeComparisonTable === 'boolean' ? uniqObj.includeComparisonTable : true,
+      includeDesignDecisions: typeof uniqObj.includeDesignDecisions === 'boolean' ? uniqObj.includeDesignDecisions : true,
+      includeUnderTheHood: typeof uniqObj.includeUnderTheHood === 'boolean' ? uniqObj.includeUnderTheHood : true,
+      includeRealDiffs: typeof uniqObj.includeRealDiffs === 'boolean' ? uniqObj.includeRealDiffs : true,
+      audienceNote: typeof uniqObj.audienceNote === 'string' ? uniqObj.audienceNote : undefined
+    } : undefined,
+    adaptiveResponses: (typeof obj.adaptiveResponses === 'object' && obj.adaptiveResponses !== null)
+      ? (obj.adaptiveResponses as Record<string, string | string[]>)
+      : undefined,
     theme,
     badges: typeof obj.badges === 'boolean' ? obj.badges : true,
     architectureDiagram: typeof obj.architectureDiagram === 'boolean' ? obj.architectureDiagram : true,
@@ -237,12 +260,31 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/scan') {
       const repoParam = url.searchParams.get('repo') ?? '';
       const mode = url.searchParams.get('mode') ?? 'merge';
-      const metadata = await scanRepository({
-        githubRepo: repoParam || undefined,
-        includeGitHub: true,
-        remoteOnly: mode === 'remote' && Boolean(repoParam)
-      });
-      return sendJson(res, 200, { metadata });
+      const [metadata, savedProfile] = await Promise.all([
+        scanRepository({
+          githubRepo: repoParam || undefined,
+          includeGitHub: true,
+          remoteOnly: mode === 'remote' && Boolean(repoParam)
+        }),
+        loadRepoProfile(process.cwd())
+      ]);
+      const adaptiveQuestions = buildAdaptiveStudyQuestions(metadata, metadata.study);
+      return sendJson(res, 200, { metadata, study: metadata.study, adaptiveQuestions, savedProfile });
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/profile') {
+      const profile = await loadRepoProfile(process.cwd());
+      return sendJson(res, 200, { profile, filename: PROFILE_FILENAME });
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/profile') {
+      const body = await readJsonBody(req);
+      const scanned = await scanRepository({ includeGitHub: false });
+      const metadata = normalizeMetadata(body.metadata, scanned);
+      const answers = normalizeAnswers(body.answers, metadata);
+      const slug = metadata.owner && metadata.repo ? `${metadata.owner}/${metadata.repo}` : metadata.title;
+      const savedPath = await saveRepoProfile(process.cwd(), slug, answers);
+      return sendJson(res, 200, { path: path.relative(process.cwd(), savedPath), savedAt: new Date().toISOString() });
     }
 
     if (req.method === 'GET' && url.pathname === '/api/module-source') {

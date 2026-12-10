@@ -10,6 +10,7 @@ import {
   fetchGitHubTree,
   parseGitHubRepoInput
 } from './github.js';
+import { buildMetadataStudy, studyRepositoryCode } from './study.js';
 import type {
   ArchitectureEdge,
   ArchitectureNode,
@@ -429,7 +430,7 @@ async function scanRemoteGitHubOnly(owner: string, repo: string): Promise<Projec
   const title = typeof pkg.name === 'string' ? pkg.name : repo;
   const description = (typeof pkg.description === 'string' && pkg.description) ? pkg.description : (gh?.description ?? '');
 
-  return {
+  const remoteMeta: ProjectMetadata = {
     title,
     description,
     tagline: description || `Built in ${language}`,
@@ -456,6 +457,8 @@ async function scanRemoteGitHubOnly(owner: string, repo: string): Promise<Projec
     folderTree: buildTreeFromPaths(treePaths),
     github: gh ?? undefined
   };
+  remoteMeta.study = buildMetadataStudy(remoteMeta);
+  return remoteMeta;
 }
 
 export async function scanRepository(options: ScanOptions = {}): Promise<ProjectMetadata> {
@@ -547,7 +550,7 @@ export async function scanRepository(options: ScanOptions = {}): Promise<Project
   const description = localDesc || github?.description || '';
   const license = await detectLicense(root);
 
-  return {
+  const baseMeta: ProjectMetadata = {
     title,
     description,
     tagline: description || `Built in ${language}`,
@@ -574,4 +577,6 @@ export async function scanRepository(options: ScanOptions = {}): Promise<Project
     folderTree: folderLines.join('\n'),
     github: github ?? undefined
   };
+  baseMeta.study = await studyRepositoryCode(root, baseMeta);
+  return baseMeta;
 }

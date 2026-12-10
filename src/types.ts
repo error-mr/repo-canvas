@@ -106,9 +106,67 @@ export interface ProjectMetadata {
   authorRepos?: AuthorRepo[];
   folderTree: string;
   github?: GitHubRepoInfo;
+  study?: RepoStudy;
 }
 
 export type RepositoryMetadata = ProjectMetadata;
+
+export type WritingVoice =
+  | 'Direct builder voice'
+  | 'Curious craftsman'
+  | 'Product demo punchy'
+  | 'Strict technical reference';
+
+export type ReadmeStylePreset =
+  | 'Dark-mode Interactive Showcase'
+  | 'Visual Hero'
+  | 'Engineering Deep Dive'
+  | 'Minimalist Hacker Card'
+  | 'Comprehensive Docs';
+
+export interface CodePatternFinding {
+  category: 'custom-engine' | 'security' | 'ui-flow' | 'cli-ergonomics' | 'testing-style';
+  title: string;
+  file: string;
+  evidence: string;
+  whyUnique: string;
+  zeroDependency?: boolean;
+}
+
+export interface StylePitch {
+  id: ReadmeStylePreset;
+  label: string;
+  reason: string;
+  previewSummary: string;
+  recommendedTheme: Theme;
+  score: number;
+}
+
+export interface RepoStudy {
+  topic: string;
+  topicSummary: string;
+  creativityScore: number;
+  creativityTraits: string[];
+  zeroDepModules: Array<{ file: string; reason: string; lines: number }>;
+  unconventionalChoices: string[];
+  patterns: CodePatternFinding[];
+  recommendedStyle: ReadmeStylePreset;
+  recommendedVoice: WritingVoice;
+  stylePitches: StylePitch[];
+  testSummary: string;
+}
+
+export interface AdaptiveQuestion {
+  id: string;
+  tier: 'core' | 'deep';
+  category: 'style' | 'voice' | 'uniqueness' | 'under-the-hood' | 'comparison' | 'workflow';
+  question: string;
+  codeClue: string;
+  clueFile?: string;
+  kind: 'choice' | 'multi' | 'text';
+  options?: Array<{ value: string; label: string; hint?: string }>;
+  defaultValue: string | string[];
+}
 
 export interface CreatorThoughts {
   motivation: string;
@@ -116,11 +174,26 @@ export interface CreatorThoughts {
   caveats: string;
 }
 
+export interface UniquenessAnswers {
+  stylePreset?: ReadmeStylePreset;
+  voice?: WritingVoice;
+  topHighlight?: string;
+  spotlightModules?: string[];
+  includeComparisonTable?: boolean;
+  includeDesignDecisions?: boolean;
+  includeUnderTheHood?: boolean;
+  includeRealDiffs?: boolean;
+  customDifferentiators?: string[];
+  audienceNote?: string;
+}
+
 export interface PromptAnswers {
   title: string;
   tagline: string;
   description: string;
   thoughts?: CreatorThoughts;
+  uniqueness?: UniquenessAnswers;
+  adaptiveResponses?: Record<string, string | string[]>;
   theme: Theme;
   badges: boolean;
   directoryTree: boolean;
@@ -135,6 +208,13 @@ export interface PromptAnswers {
   bannerPath?: string;
   autoLogo?: boolean;
   demoSvg?: boolean;
+}
+
+export interface RepoCanvasProfile {
+  version: 1;
+  savedAt: string;
+  repoSlug: string;
+  answers: PromptAnswers;
 }
 
 export interface HumanizeChange {

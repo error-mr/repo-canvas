@@ -4,7 +4,7 @@
 
 # loopHole
 
-**A dark-mode security workbench that watches your code, firewalls, AI coding agents, websites, and scam messages in real time and patches common loopholes before you deploy.**
+**Intent-aware live code security + Turbo auto-patching — watch code, firewalls, AI coding agents, websites, and scam messages before you deploy.**
 
 [![Stars](https://img.shields.io/github/stars/error-mr/loopHoles?style=flat-square)](https://github.com/error-mr/loopHoles/stargazers)
 [![Forks](https://img.shields.io/github/forks/error-mr/loopHoles?style=flat-square)](https://github.com/error-mr/loopHoles/forks)
@@ -12,15 +12,15 @@
 [![Top Language](https://img.shields.io/github/languages/top/error-mr/loopHoles?style=flat-square)](https://github.com/error-mr/loopHoles)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-16a34a?style=flat-square)](package.json)
 
-[Live Walkthrough](#live-walkthrough) · [Quick Start](#quick-start) · [Clickable Architecture](#clickable-architecture) · [Feature Walkthrough](#interactive-feature-walkthrough) · [Tests](#tests-and-type-checking) · [More Projects](#more-projects-by-error-mr)
+[Live Walkthrough](#live-walkthrough) · [What Makes This Different](#what-makes-this-different) · [Under the Hood](#under-the-hood) · [Clickable Architecture](#clickable-architecture) · [Quick Start](#quick-start) · [Feature Walkthrough](#interactive-feature-walkthrough)
 
 </div>
 
 ---
 
-Most developers find security mistakes after deploying, when fixing them takes twice as long. `loopHole` checks your code and server configs while you type, compares them against the goal (**Aim**) you set up front, and fixes issues either when you click **Allow Fix** or automatically in **Turbo** mode.
+Most developers find security mistakes after deploying, when fixing them takes twice as long. `loopHole` checks your code and server configs while you type, compares them against the plain-English **Aim** you set up front, and patches issues either line by line with **Allow Fix** or automatically in **Turbo** mode with one-click undo.
 
-It also works outside your editor. You can check output from AI coding tools like Claude Code, Codex, OpenCode, and Antigravity, download a Chrome extension to inspect authorized web pages, run passive HTTP/TLS checks on public websites, and scan suspicious WhatsApp or SMS messages for phishing links.
+> **Core focus:** Intent-based **Aim** checking paired with **Turbo** auto-patching — plus AI agent diff checks, a browser-built Chrome extension, passive HTTP/TLS website auditing, and WhatsApp/SMS scam screening in one local workbench.
 
 ## Live Walkthrough
 
@@ -30,14 +30,36 @@ Watch the full flow from launch to automatic code patching and real-website pass
 
 ![loopHole Live Interactive Walkthrough](docs/screenshots/loophole-demo.gif)
 
-## Why loopHole Exists
+## What Makes This Different
 
-Security checks usually show up too late—as noisy CI failures after code is already written, or after a leaked token or wildcard CORS header hits production. `loopHole` puts four fast checks in one local workbench:
+| Area | Typical Security Linters | loopHole |
+| --- | --- | --- |
+| **Intent vs pattern** | Fires generic regex alerts with zero context about your endpoint | Compares edits directly against your stated **Aim** while you type |
+| **Fixing mistakes** | Stops at warnings and leaves you hunting docs | Offers **Allow Fix** previews and **Turbo** auto-patching with one-click undo |
+| **Custom internals** | Pulls heavy compression and browser SDKs | Builds ZIP packaging, rule checks, and extension bundles in pure zero-dep TypeScript |
+| **API key requirement** | Blocks local use behind mandatory cloud keys | Runs local code rules, Site Check, Scam Shield, and ZIP export with **zero API keys** |
+| **Safety boundaries** | Often trusts user URLs blindly on backend routes | Enforces private-IP / loopback SSRF blocks in `server/urlSafety.ts` by default |
 
-1. **Intent-aware live code scanning** — compare edits in Web APIs, Nginx/firewalls, Docker/Kubernetes, and `.env` configs against a short plain-English **Aim** as you type.
-2. **One-click or automatic patching** — review the line-by-line diff with **Allow Fix**, or toggle **Turbo** mode to patch safe patterns automatically with one-click undo.
-3. **AI agent & browser extension guardrails** — audit diffs produced by Claude Code, Codex, OpenCode, or Antigravity, and load the bundled Chrome extension for authorized page checks.
-4. **Passive public site & scam checks** — inspect HTTP/TLS security headers without intrusive probing, and screen WhatsApp or SMS messages for OTP/KYC phishing links.
+## Design Decisions & Trade-offs
+
+Security checks usually show up too late—as noisy CI failures after code is already written, or after a leaked token or wildcard CORS header hits production.
+
+- **Local engines first, optional AI second:** Rule-based code analysis, scam heuristics, passive header scoring, and Chrome extension bundling run locally without paid credentials. `GEMINI_API_KEY` is strictly optional for **AI Deep Check**, **AI Smart Fix**, and chat screenshot OCR.
+- **Built from scratch where dependencies bloat the app:** Instead of bundling external ZIP or linter frameworks into the client, `src/engine/` writes binary CRC32 ZIP archives (`zipBuilder.ts`), extension generation (`chromeExtensionBundle.ts`), and analyzers directly in TypeScript.
+- **Passive-only external checks:** **Site Check** only inspects public HTTP response headers and TLS state while blocking private, loopback, and metadata IP ranges on the server.
+
+## Under the Hood
+
+Built-from-scratch modules keep `loopHole` fast, auditable, and light on runtime dependencies (19 listed packages). Click any module below to read its source on GitHub:
+
+| Module | Footprint | Why it is written from scratch |
+| --- | --- | --- |
+| [`server/urlSafety.ts`](https://github.com/error-mr/loopHoles/blob/main/server/urlSafety.ts) | 354 lines · 0 external npm deps | Enforces SSRF/private-IP blocking and passive HTTP/TLS checks |
+| [`src/engine/scamAnalyzer.ts`](https://github.com/error-mr/loopHoles/blob/main/src/engine/scamAnalyzer.ts) | 195 lines · 0 external npm deps | Scores phishing/OTP/KYC lure patterns locally in real time |
+| [`src/engine/chromeExtensionBundle.ts`](https://github.com/error-mr/loopHoles/blob/main/src/engine/chromeExtensionBundle.ts) | 155 lines · 0 external npm deps | Assembles a downloadable browser extension bundle dynamically in code |
+| [`src/engine/zipBuilder.ts`](https://github.com/error-mr/loopHoles/blob/main/src/engine/zipBuilder.ts) | 99 lines · 0 external npm deps | Builds binary ZIP archives from scratch without external compression packages |
+| [`src/components/TerminalOutput.tsx`](https://github.com/error-mr/loopHoles/blob/main/src/components/TerminalOutput.tsx) | 38 lines · 0 external npm deps | Custom module centered on TerminalOutput |
+| [`src/engine/siteReport.ts`](https://github.com/error-mr/loopHoles/blob/main/src/engine/siteReport.ts) | 36 lines · 0 external npm deps | Generates plain-English header risk findings and copyable server fixes |
 
 ## Clickable Architecture
 
@@ -45,18 +67,18 @@ Click any node below on GitHub to jump directly to its source file:
 
 ```mermaid
 flowchart TB
+  server_ts["server.ts\nHTTP server & API entrypoint"]
   src_App_tsx["App.tsx\nRoot application workspace"]
   src_components_AgentsPane_tsx["AgentsPane.tsx\nUI component (AgentsPane)"]
-  server_ts["server.ts\nHTTP server & API entrypoint"]
   src_components_LaunchScreen_tsx["LaunchScreen.tsx\nUI component (LaunchScreen)"]
-  src_components_CodeWatchPane_tsx["CodeWatchPane.tsx\nUI component (CodeWatchPane)"]
   src_components_ScamShieldPane_tsx["ScamShieldPane.tsx\nUI component (ScamShieldPane)"]
-  src_components_SiteCheckPane_tsx["SiteCheckPane.tsx\nUI component (SiteCheckPane)"]
+  src_components_TerminalOutput_tsx["TerminalOutput.tsx\nUI component (TerminalOutput)"]
   src_components_MainWorkspace_tsx["MainWorkspace.tsx\nUI component (MainWorkspace)"]
   src_components_Wordmark_tsx["Wordmark.tsx\nUI component (Wordmark)"]
   src_engine_chromeExtensionBundle_ts["chromeExtensionBundle.ts\nExports AgentMeta, AGENT_PROFILES, createChromeExten"]
-  src_components_TerminalOutput_tsx["TerminalOutput.tsx\nUI component (TerminalOutput)"]
+  src_components_SiteCheckPane_tsx["SiteCheckPane.tsx\nUI component (SiteCheckPane)"]
   src_engine_types_ts["types.ts\nShared TypeScript interfaces"]
+  src_components_CodeWatchPane_tsx["CodeWatchPane.tsx\nUI component (CodeWatchPane)"]
   src_App_tsx --> src_components_LaunchScreen_tsx
   src_App_tsx --> src_components_MainWorkspace_tsx
   src_App_tsx --> src_engine_types_ts
@@ -65,12 +87,9 @@ flowchart TB
   src_components_AgentsPane_tsx --> src_components_TerminalOutput_tsx
   src_components_LaunchScreen_tsx --> src_components_Wordmark_tsx
   src_components_LaunchScreen_tsx --> src_engine_types_ts
-  src_components_CodeWatchPane_tsx --> src_engine_types_ts
-  src_components_CodeWatchPane_tsx --> src_components_TerminalOutput_tsx
   src_components_ScamShieldPane_tsx --> src_engine_types_ts
   src_components_ScamShieldPane_tsx --> src_components_TerminalOutput_tsx
-  src_components_SiteCheckPane_tsx --> src_engine_types_ts
-  src_components_SiteCheckPane_tsx --> src_components_TerminalOutput_tsx
+  src_components_TerminalOutput_tsx --> src_engine_types_ts
   src_components_MainWorkspace_tsx --> src_engine_chromeExtensionBundle_ts
   src_components_MainWorkspace_tsx --> src_engine_types_ts
   src_components_MainWorkspace_tsx --> src_components_AgentsPane_tsx
@@ -79,34 +98,23 @@ flowchart TB
   src_components_MainWorkspace_tsx --> src_components_SiteCheckPane_tsx
   src_components_MainWorkspace_tsx --> src_components_Wordmark_tsx
   src_engine_chromeExtensionBundle_ts --> src_engine_types_ts
-  src_components_TerminalOutput_tsx --> src_engine_types_ts
+  src_components_SiteCheckPane_tsx --> src_engine_types_ts
+  src_components_SiteCheckPane_tsx --> src_components_TerminalOutput_tsx
+  src_components_CodeWatchPane_tsx --> src_engine_types_ts
+  src_components_CodeWatchPane_tsx --> src_components_TerminalOutput_tsx
+  click server_ts "https://github.com/error-mr/loopHoles/blob/main/server.ts" "Open server.ts"
   click src_App_tsx "https://github.com/error-mr/loopHoles/blob/main/src/App.tsx" "Open src/App.tsx"
   click src_components_AgentsPane_tsx "https://github.com/error-mr/loopHoles/blob/main/src/components/AgentsPane.tsx" "Open src/components/AgentsPane.tsx"
-  click server_ts "https://github.com/error-mr/loopHoles/blob/main/server.ts" "Open server.ts"
   click src_components_LaunchScreen_tsx "https://github.com/error-mr/loopHoles/blob/main/src/components/LaunchScreen.tsx" "Open src/components/LaunchScreen.tsx"
-  click src_components_CodeWatchPane_tsx "https://github.com/error-mr/loopHoles/blob/main/src/components/CodeWatchPane.tsx" "Open src/components/CodeWatchPane.tsx"
   click src_components_ScamShieldPane_tsx "https://github.com/error-mr/loopHoles/blob/main/src/components/ScamShieldPane.tsx" "Open src/components/ScamShieldPane.tsx"
-  click src_components_SiteCheckPane_tsx "https://github.com/error-mr/loopHoles/blob/main/src/components/SiteCheckPane.tsx" "Open src/components/SiteCheckPane.tsx"
+  click src_components_TerminalOutput_tsx "https://github.com/error-mr/loopHoles/blob/main/src/components/TerminalOutput.tsx" "Open src/components/TerminalOutput.tsx"
   click src_components_MainWorkspace_tsx "https://github.com/error-mr/loopHoles/blob/main/src/components/MainWorkspace.tsx" "Open src/components/MainWorkspace.tsx"
   click src_components_Wordmark_tsx "https://github.com/error-mr/loopHoles/blob/main/src/components/Wordmark.tsx" "Open src/components/Wordmark.tsx"
   click src_engine_chromeExtensionBundle_ts "https://github.com/error-mr/loopHoles/blob/main/src/engine/chromeExtensionBundle.ts" "Open src/engine/chromeExtensionBundle.ts"
-  click src_components_TerminalOutput_tsx "https://github.com/error-mr/loopHoles/blob/main/src/components/TerminalOutput.tsx" "Open src/components/TerminalOutput.tsx"
+  click src_components_SiteCheckPane_tsx "https://github.com/error-mr/loopHoles/blob/main/src/components/SiteCheckPane.tsx" "Open src/components/SiteCheckPane.tsx"
   click src_engine_types_ts "https://github.com/error-mr/loopHoles/blob/main/src/engine/types.ts" "Open src/engine/types.ts"
+  click src_components_CodeWatchPane_tsx "https://github.com/error-mr/loopHoles/blob/main/src/components/CodeWatchPane.tsx" "Open src/components/CodeWatchPane.tsx"
 ```
-
-<details>
-<summary>Core server & analysis modules (clickable source links)</summary>
-
-| Module | Role | Source |
-| --- | --- | --- |
-| Express & API Server | Serves Web UI, passive site audit route, and optional Gemini Deep Check | [`server.ts`](https://github.com/error-mr/loopHoles/blob/main/server.ts) |
-| SSRF & Passive Audit Helper | Blocks private/local network ranges and inspects TLS/HTTP headers | [`server/urlSafety.ts`](https://github.com/error-mr/loopHoles/blob/main/server/urlSafety.ts) |
-| Code & Config Analyzer | Detects hardcoded secrets, SQL injection, wildcard CORS, and infra risks | [`src/engine/codeAnalyzer.ts`](https://github.com/error-mr/loopHoles/blob/main/src/engine/codeAnalyzer.ts) |
-| Scam Shield Analyzer | Screens SMS/WhatsApp text for urgency bait, spoofed brands, and risky TLDs | [`src/engine/scamAnalyzer.ts`](https://github.com/error-mr/loopHoles/blob/main/src/engine/scamAnalyzer.ts) |
-| Website Report Builder | Formats plain-English findings, server fixes, and Markdown Owner Reports | [`src/engine/siteReport.ts`](https://github.com/error-mr/loopHoles/blob/main/src/engine/siteReport.ts) |
-| Chrome Extension Packager | Builds `loophole-chrome-extension.zip` on demand in the browser | [`src/engine/chromeExtensionBundle.ts`](https://github.com/error-mr/loopHoles/blob/main/src/engine/chromeExtensionBundle.ts) |
-
-</details>
 
 ## Quick Start
 
@@ -365,7 +373,7 @@ npm run build
 
 ## More Projects by @error-mr
 
-- [**repo-canvas**](https://github.com/error-mr/repo-canvas) — Zero-API-key README studio and CLI with `blader/humanizer`, clickable Mermaid architecture diagrams, and animated SVG terminal walkthroughs (used to generate this README).
+- [**repo-canvas**](https://github.com/error-mr/repo-canvas) — Zero-API-key README studio and CLI with `blader/humanizer`, code-study interview engine, clickable Mermaid architecture diagrams, and animated SVG terminal walkthroughs.
 
 ## Responsible Use
 

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "savedAt": "2026-12-10T15:01:51.940Z",
+  "repoSlug": "error-mr/loopHoles",
+  "answers": {
+    "title": "loopHole",
+    "tagline": "Watch code, firewalls, AI coding agents, websites, and scam messages in real time before you deploy",
+    "description": "A dark-mode security workbench that compares edits against your stated Aim, fixes issues with Allow Fix or Turbo auto-patching, audits AI coding agents, checks public sites passively, and screens WhatsApp/SMS phishing links.",
+    "thoughts": {
+      "motivation": "Most developers find security mistakes after deploying, when fixing them takes twice as long.",
+      "keyDecision": "Keep code rules, scam heuristics, passive header checks, and ZIP packaging zero-dependency and local-first.",
+      "caveats": "GEMINI_API_KEY is optional for AI Deep Check and scam screenshot OCR."
+    },
+    "uniqueness": {
+      "stylePreset": "Dark-mode Interactive Showcase",
+      "voice": "Direct builder voice",
+      "topHighlight": "Intent-based Aim checking plus Turbo auto-patching",
+      "spotlightModules": [
+        "server/urlSafety.ts",
+        "src/engine/scamAnalyzer.ts",
+        "src/engine/chromeExtensionBundle.ts",
+        "src/engine/zipBuilder.ts",
+        "src/components/TerminalOutput.tsx",
+        "src/engine/siteReport.ts"
+      ],
+      "includeComparisonTable": true,
+      "includeDesignDecisions": true,
+      "includeUnderTheHood": true,
+      "includeRealDiffs": true,
+      "customDifferentiators": [
+        "Intent-based Aim checking + Turbo auto-patching",
+        "Zero external compression or rule-engine dependencies",
+        "Zero mandatory paid API keys for local rules, Site Check, and Scam Shield"
+      ],
+      "audienceNote": "Security-minded engineers auditing code and workflows"
+    },
+    "theme": "Visual Hero",
+    "badges": true,
+    "architectureDiagram": true,
+    "powershell": true,
+    "directoryTree": true,
+    "collapsible": true,
+    "contributors": true,
+    "authorRepos": true,
+    "showcase": true,
+    "demoSvg": true,
+    "autoLogo": true,
+    "humanize": true
+  }
+}

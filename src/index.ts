@@ -17,6 +17,7 @@ import {
 import { generateREADMEWithReport } from './generator.js';
 import { humanizeMarkdown } from './humanizer.js';
 import { writeGeneratedReadme } from './output.js';
+import { loadRepoProfile, PROFILE_FILENAME, saveRepoProfile } from './profile.js';
 import { collectWizardAnswers } from './prompts.js';
 import { scanRepository } from './scanner.js';
 import type { AgentId, HandoffIde, PromptAnswers } from './types.js';
@@ -88,6 +89,8 @@ program
   .option('--docs', 'also generate CONTRIBUTING.md, CHANGELOG.md, and GitHub Action workflow')
   .option('--check', 'run README completeness and relative-link checker')
   .option('--watch', 'watch local files and regenerate README automatically on changes')
+  .option('--deep', 'run all 12 deep-dive code-study interview questions in the CLI wizard')
+  .option('--use-profile', 'reuse saved .repo-canvas.json answers without re-prompting')
   .option('-o, --output <path>', 'README output path', 'README.md')
   .action(async (options: {
     repo?: string;
@@ -100,6 +103,8 @@ program
     docs?: boolean;
     check?: boolean;
     watch?: boolean;
+    deep?: boolean;
+    useProfile?: boolean;
     output: string;
   }) => {
     clack.intro('repo-canvas');
@@ -170,9 +175,14 @@ program
         return;
       }
 
-      const wizard = await collectWizardAnswers(metadata, agents, {
-        askAgentChoice: !options.offline && !options.agent
-      });
+      const savedProfile = await loadRepoProfile(root);
+      let wizard = (options.useProfile && savedProfile)
+        ? { answers: savedProfile.answers, selectedAgent: undefined as AgentId | undefined }
+        : await collectWizardAnswers(metadata, agents, {
+            askAgentChoice: !options.offline && !options.agent,
+            deep: options.deep,
+            savedProfile
+          });
       if (!wizard) { clack.cancel('Operation cancelled.'); return; }
 
       if (options.humanize === false) wizard.answers.humanize = false;
@@ -239,6 +249,9 @@ program
 
       await writeGeneratedReadme(targetWritePath, readme);
       const supportWritten = await writeSupportAssets(root, wizard.answers, metadata, options);
+      const repoSlug = metadata.owner && metadata.repo ? `${metadata.owner}/${metadata.repo}` : metadata.title;
+      await saveRepoProfile(root, repoSlug, wizard.answers);
+      supportWritten.push(PROFILE_FILENAME);
 
       if (options.check) {
         const checks = await checkReadmeCompleteness(readme, metadata, root);
